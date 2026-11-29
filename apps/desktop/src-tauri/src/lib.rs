@@ -589,8 +589,8 @@ fn rebuild_tray_menu(
         version: Some(info.version.to_string()),
         short_version: Some(info.version.to_string()),
         copyright: Some("© Ailio Technologies Inc.".into()),
-        website: Some("https://tailfuse.com".into()),
-        website_label: Some("tailfuse.com".into()),
+        website: Some("https://tailfuse.ailio.dev".into()),
+        website_label: Some("tailfuse.ailio.dev".into()),
         icon: app.default_window_icon().cloned(),
         ..Default::default()
     };

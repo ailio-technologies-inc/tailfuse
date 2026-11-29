@@ -15,7 +15,7 @@ Pod::Spec.new do |s|
   s.summary        = 'The Tailfuse Go engine (gomobile framework)'
   s.license        = { :type => 'Proprietary', :text => 'Copyright Ailio Technologies Inc.' }
   s.author         = 'Ailio Technologies Inc.'
-  s.homepage       = 'https://tailfuse.com'
+  s.homepage       = 'https://tailfuse.ailio.dev'
   s.platforms      = { :ios => '16.0' }
   s.source         = { git: 'https://github.com/ailio-technologies-inc/tailfuse.git' }
   s.static_framework = true
