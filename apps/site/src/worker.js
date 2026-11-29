@@ -1,4 +1,8 @@
-// tailfuse.com: serves the static site and issues license keys.
+// The Tailfuse site: serves the static site and issues license keys.
+//
+// Hosts: the pages live at https://tailfuse.ailio.dev (SITE_HOST). tailfuse.com keeps answering every
+// path a shipped app, an installer, Stripe or an email depends on (MACHINE_PATHS below) and sends a
+// visitor's page requests to tailfuse.ailio.dev with a 302.
 //
 // A license key is free. A donation is optional: $0 signs a key straight away, any other amount
 // goes through Stripe Checkout first and the key is signed once the session reads as paid.
@@ -16,6 +20,35 @@
 // Binding: EMAIL (send_email), used to email a donor their key from license@tailfuse.com.
 
 const MAX_DONATION_USD = 1000;
+
+// Where the pages live, and the old hosts that still serve the machine paths.
+const SITE_HOST = 'tailfuse.ailio.dev';
+const OLD_HOSTS = new Set(['tailfuse.com', 'www.tailfuse.com']);
+
+// Paths that shipped apps, installers, Stripe and emails call on tailfuse.com. They are never redirected
+// to SITE_HOST, so old builds and links keep working:
+//   /update/latest.json   the desktop app's update feed (tauri.conf.json)
+//   /download, /download/*  installers, the app's "install the CLI", llms.txt, README
+//   /api/*                license, redeem (crates/tailfuse-core REDEEM_URL), status, stripe-webhook
+//   /data/consent         the consent check of pages still open on tailfuse.com
+export function isMachinePath(pathname) {
+  return (
+    pathname === '/download' ||
+    pathname.startsWith('/download/') ||
+    pathname.startsWith('/update/') ||
+    pathname.startsWith('/api/') ||
+    pathname === '/data/consent'
+  );
+}
+
+// A visitor's page request on tailfuse.com or www.tailfuse.com: a 302 to the same path and query on
+// SITE_HOST. 302 while the move settles; it can become a 301 later. null means serve it as before.
+export function siteRedirect(request, url) {
+  if (!OLD_HOSTS.has(url.hostname)) return null;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  if (isMachinePath(url.pathname)) return null;
+  return new Response(null, { status: 302, headers: { location: `https://${SITE_HOST}${url.pathname}${url.search}`, 'cache-control': 'no-store' } });
+}
 // DER header of a PKCS#8 Ed25519 private key; the 32-byte seed follows it.
 const PKCS8_ED25519 = [0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20];
 
@@ -85,7 +118,7 @@ async function emailKey(env, email, key) {
     '',
     'Questions? Reply to this email.',
     '',
-    'Tailfuse, https://tailfuse.com',
+    'Tailfuse, https://tailfuse.ailio.dev',
   ].join('\n');
   const html = `<div style="font-family: -apple-system, 'Segoe UI', sans-serif; font-size: 16px; line-height: 1.5; color: #18191b; max-width: 600px;">
 <p>Thank you for donating to Tailfuse.</p>
@@ -95,7 +128,7 @@ async function emailKey(env, email, key) {
 <pre style="background: #f1f1f2; border-radius: 6px; padding: 14px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px;">tailfuse license activate &lt;key&gt;</pre>
 <p>The key is issued to ${escapeHtml(email)} and includes every future update.</p>
 <p>Questions? Reply to this email.</p>
-<p><a href="https://tailfuse.com" style="color: #c8340c;">tailfuse.com</a></p>
+<p><a href="https://tailfuse.ailio.dev" style="color: #c8340c;">tailfuse.ailio.dev</a></p>
 </div>`;
   try {
     await env.EMAIL.send({
@@ -126,11 +159,12 @@ async function stripe(env, path, params) {
   return { ok: res.ok, status: res.status, body };
 }
 
-// Where Stripe sends the donor back to: the public site. wrangler dev rewrites the request host to
-// the route's, so a local run sets SITE_ORIGIN=http://localhost:<port> in .dev.vars instead.
-function siteOrigin(env, url) {
+// Where Stripe sends the donor back to: the public site, tailfuse.ailio.dev, whichever production host
+// the request came in on. wrangler dev rewrites the request host to the route's, so a local run sets
+// SITE_ORIGIN=http://localhost:<port> in .dev.vars instead.
+export function siteOrigin(env, url) {
   if (env.SITE_ORIGIN) return String(env.SITE_ORIGIN).replace(/\/+$/, '');
-  return url.hostname === 'tailfuse.com' ? 'https://tailfuse.com' : url.origin;
+  return url.hostname === SITE_HOST || OLD_HOSTS.has(url.hostname) ? `https://${SITE_HOST}` : url.origin;
 }
 
 // POST /api/license {email, amount}: amount is whole US dollars. 0 returns {key}; more returns {url}.
@@ -477,6 +511,10 @@ async function handle(request, env, ctx) {
   {
     const url = new URL(request.url);
 
+    const moved = siteRedirect(request, url);
+    if (moved) return moved;
+
+    // What is left on www (machine paths, other methods) goes to tailfuse.com as before.
     if (url.hostname === 'www.tailfuse.com') {
       url.hostname = 'tailfuse.com';
       return Response.redirect(url.toString(), 301);

@@ -101,7 +101,7 @@ Tools:
 ## License keys and price
 
 - Two tailnet profiles are free, forever.
-- More profiles need a license key. The key is by optional donation: the form at https://tailfuse.com/#pricing takes any amount from $0 up, and a $0 key is the same key as a paid one.
+- More profiles need a license key. The key is by optional donation: the form at https://tailfuse.ailio.dev/#pricing takes any amount from $0 up, and a $0 key is the same key as a paid one.
 - Every key includes every future update, forever.
 - Keys are signed and verified offline: no phone-home, no account, no telemetry.
 - A shared license code (for a group) is exchanged once for a signed key at tailfuse.com/api/redeem; the key is then verified offline like any other.
@@ -117,9 +117,9 @@ Tools:
 
 ## Links
 
-- [Website](https://tailfuse.com/)
+- [Website](https://tailfuse.ailio.dev/)
 - [Source code and README](https://github.com/ailio-technologies-inc/tailfuse)
 - [Releases](https://github.com/ailio-technologies-inc/tailfuse/releases/latest)
 - [MIT license](https://github.com/ailio-technologies-inc/tailfuse/blob/main/LICENSE)
-- [Privacy](https://tailfuse.com/privacy)
-- [Terms](https://tailfuse.com/terms)
+- [Privacy](https://tailfuse.ailio.dev/privacy)
+- [Terms](https://tailfuse.ailio.dev/terms)

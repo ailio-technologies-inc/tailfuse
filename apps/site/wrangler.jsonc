@@ -1,5 +1,5 @@
 {
-  // tailfuse.com: the static site in ./public, plus src/worker.js for the license API.
+  // tailfuse.ailio.dev (and tailfuse.com): the static site in ./public, plus src/worker.js for the license API.
   // Secrets: LICENSE_PRIVKEY and STRIPE_SECRET_KEY (see src/worker.js). EMAIL sends donors their key.
   "name": "tailfuse-site",
   "main": "src/worker.js",
@@ -10,6 +10,8 @@
   "observability": { "enabled": true },
   "routes": [
     { "pattern": "tailfuse.com", "custom_domain": true },
-    { "pattern": "www.tailfuse.com", "custom_domain": true }
+    { "pattern": "www.tailfuse.com", "custom_domain": true },
+    // The pages. tailfuse.com and www still answer the machine paths (src/worker.js, isMachinePath).
+    { "pattern": "tailfuse.ailio.dev", "custom_domain": true }
   ]
 }
