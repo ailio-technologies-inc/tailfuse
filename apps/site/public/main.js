@@ -1,4 +1,4 @@
-// tailfuse.com: the routing tester and the two type moments.
+// tailfuse.ailio.dev: the routing tester and the two type moments.
 (function () {
   'use strict';
 

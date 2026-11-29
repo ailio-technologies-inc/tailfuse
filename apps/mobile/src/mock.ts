@@ -154,7 +154,7 @@ function settle() {
       prof.auth_url = "";
       emit("domains");
     } else if (age >= SIGN_IN_PAGE_AFTER_MS && !prof.auth_url) {
-      prof.auth_url = "https://tailfuse.com/#sign-in-preview";
+      prof.auth_url = "https://tailfuse.ailio.dev/#sign-in-preview";
     }
   }
 }

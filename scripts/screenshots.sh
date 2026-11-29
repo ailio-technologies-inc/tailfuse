@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Screenshots of the real app UI for the README (docs/screenshots/) and tailfuse.com (apps/site/public/shots/).
+# Screenshots of the real app UI for the README (docs/screenshots/) and tailfuse.ailio.dev (apps/site/public/shots/).
 # The app's own index.html and panel.html are rendered in headless Chrome with the preview stub's ?shot state
 # (scripts/preview-stub.js: three tailnets, licensed, no notices), inside a macOS-style window frame, at 2x.
 #

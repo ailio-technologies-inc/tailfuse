@@ -54,7 +54,7 @@ function friendly(err) {
     return ["Tailfuse's runtime is missing", "Reinstall Tailfuse to restore its bundled Tailscale runtime, then try again. Tailscale itself does not need to be installed."];
   }
   if (/requires a license/i.test(raw)) {
-    return ["That needs a license key", "Two tailnets are free. Get a key at tailfuse.com (the donation is optional) and paste it under License."];
+    return ["That needs a license key", "Two tailnets are free. Get a key at tailfuse.ailio.dev (the donation is optional) and paste it under License."];
   }
   if (/address already in use|router:/i.test(raw)) {
     return ["Tailfuse's port is busy", "Another program, or a second copy of Tailfuse, is using port 43100. Quit it and turn Tailfuse on again."];
@@ -604,7 +604,7 @@ if (!invoke) {
     }
 
     if (target.id === "get-key") {
-      call("plugin:opener|open_url", { url: "https://tailfuse.com/#pricing" }).catch(() => {});
+      call("plugin:opener|open_url", { url: "https://tailfuse.ailio.dev/#pricing" }).catch(() => {});
     }
   });
 

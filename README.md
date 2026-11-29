@@ -7,7 +7,7 @@ No VM, no daemon conflicts, no account switching. macOS, Windows and Linux.</p>
 
 <p align="center">
   <a href="https://tailfuse.com/download"><strong>Download</strong></a> ·
-  <a href="https://tailfuse.com">tailfuse.com</a> ·
+  <a href="https://tailfuse.ailio.dev">tailfuse.ailio.dev</a> ·
   <a href="#use-with-ai-assistants-mcp">MCP server</a> ·
   <a href="https://github.com/ailio-technologies-inc/tailfuse/releases">Releases</a>
 </p>
@@ -49,7 +49,7 @@ winget install ailio-technologies-inc.tailfuse      # Windows
 
 Or download the app for your platform from [tailfuse.com/download](https://tailfuse.com/download). The desktop app includes Tailscale's `tailscale` and `tailscaled` binaries, so neither the Tailscale app nor a separate Tailscale installation is needed. A CLI installed from source still uses a system Tailscale installation unless `TAILSCALED_PATH` and `TAILSCALE_PATH` are set.
 
-To set it up with an AI assistant, use the *Set up with AI* button on [tailfuse.com](https://tailfuse.com). It copies a prompt for Claude, ChatGPT or Cursor that installs Tailfuse, writes your config and signs you in to each tailnet. The full reference for assistants is at [tailfuse.com/llms.txt](https://tailfuse.com/llms.txt).
+To set it up with an AI assistant, use the *Set up with AI* button on [tailfuse.ailio.dev](https://tailfuse.ailio.dev). It copies a prompt for Claude, ChatGPT or Cursor that installs Tailfuse, writes your config and signs you in to each tailnet. The full reference for assistants is at [tailfuse.com/llms.txt](https://tailfuse.com/llms.txt).
 
 ## Quick start
 
@@ -206,7 +206,7 @@ The interface needs a development build (`expo prebuild` or EAS) to run the real
 
 ## Pricing
 
-Tailfuse is free forever for up to 2 tailnet profiles. More profiles need a license key, which is by optional donation: get one at [tailfuse.com](https://tailfuse.com/#pricing) for any amount from $0 up, and it includes every future update. Keys are signed and verified offline, so there is no phone-home, no account and no telemetry.
+Tailfuse is free forever for up to 2 tailnet profiles. More profiles need a license key, which is by optional donation: get one at [tailfuse.ailio.dev](https://tailfuse.ailio.dev/#pricing) for any amount from $0 up, and it includes every future update. Keys are signed and verified offline, so there is no phone-home, no account and no telemetry.
 
 ```sh
 tailfuse license activate tailfuse_eyJ...__...

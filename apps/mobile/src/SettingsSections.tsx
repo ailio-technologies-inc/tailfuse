@@ -136,9 +136,9 @@ export function AboutSection() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, paddingHorizontal: 16, paddingBottom: 12, marginTop: -6 }}>
           <T v="small" color={colors.muted}>© Ailio Technologies Inc.</T>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
-            <LinkButton title="tailfuse.com" onPress={open("https://tailfuse.com")} />
-            <LinkButton title="Privacy" onPress={open("https://tailfuse.com/privacy")} />
-            <LinkButton title="Terms" onPress={open("https://tailfuse.com/terms")} />
+            <LinkButton title="tailfuse.ailio.dev" onPress={open("https://tailfuse.ailio.dev")} />
+            <LinkButton title="Privacy" onPress={open("https://tailfuse.ailio.dev/privacy")} />
+            <LinkButton title="Terms" onPress={open("https://tailfuse.ailio.dev/terms")} />
             <LinkButton title="Release notes" onPress={open("https://github.com/ailio-technologies-inc/tailfuse/releases")} />
           </View>
         </View>

@@ -17,7 +17,7 @@ Pod::Spec.new do |s|
   s.description    = 'Turns the Tailfuse packet tunnel on and off and passes JSON requests to the engine.'
   s.license        = { :type => 'Proprietary', :text => 'Copyright Ailio Technologies Inc.' }
   s.author         = 'Ailio Technologies Inc.'
-  s.homepage       = 'https://tailfuse.com'
+  s.homepage       = 'https://tailfuse.ailio.dev'
   s.platforms      = {
     :ios => '16.4'
   }

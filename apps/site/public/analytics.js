@@ -1,4 +1,4 @@
-// tailfuse.com's measurement, by ailio.ca's consent model (src/worker.js, /data/consent; ailio.ca's
+// tailfuse.ailio.dev's measurement, by ailio.ca's consent model (src/worker.js, /data/consent; ailio.ca's
 // apps/ailio/public/consent.js): measure first, ask later. Outside Quebec an unanswered visitor is measured with
 // Google Analytics from the first page and sees the bar; Quebec (Law 25) waits for "Allow"; a "No" stops it and
 // removes Google's cookies. Ad signals are always denied. The one event is a download click (ga4_key_events in

@@ -47,6 +47,7 @@
     "withGlobalTauri": true
   },
   "bundle": {
+    "homepage": "https://tailfuse.ailio.dev",
     "active": true,
     "targets": "all",
     "externalBin": [
