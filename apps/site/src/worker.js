@@ -2,7 +2,7 @@
 //
 // Hosts: the pages live at https://tailfuse.ailio.dev (SITE_HOST). tailfuse.com keeps answering every
 // path a shipped app, an installer, Stripe or an email depends on (MACHINE_PATHS below) and sends a
-// visitor's page requests to tailfuse.ailio.dev with a 302.
+// visitor's page requests to tailfuse.ailio.dev with a 301.
 //
 // A license key is free. A donation is optional: $0 signs a key straight away, any other amount
 // goes through Stripe Checkout first and the key is signed once the session reads as paid.
@@ -41,13 +41,13 @@ export function isMachinePath(pathname) {
   );
 }
 
-// A visitor's page request on tailfuse.com or www.tailfuse.com: a 302 to the same path and query on
-// SITE_HOST. 302 while the move settles; it can become a 301 later. null means serve it as before.
+// A visitor's page request on tailfuse.com or www.tailfuse.com: a 301 to the same path and query on
+// SITE_HOST (permanent since 2026-11-29, so search engines move the pages). null means serve it as before.
 export function siteRedirect(request, url) {
   if (!OLD_HOSTS.has(url.hostname)) return null;
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   if (isMachinePath(url.pathname)) return null;
-  return new Response(null, { status: 302, headers: { location: `https://${SITE_HOST}${url.pathname}${url.search}`, 'cache-control': 'no-store' } });
+  return new Response(null, { status: 301, headers: { location: `https://${SITE_HOST}${url.pathname}${url.search}` } });
 }
 // DER header of a PKCS#8 Ed25519 private key; the 32-byte seed follows it.
 const PKCS8_ED25519 = [0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20];

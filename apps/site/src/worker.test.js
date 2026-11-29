@@ -15,15 +15,15 @@ const PAGES = ['/', '/privacy', '/terms', '/llms.txt', '/sitemap.xml', '/robots.
 
 for (const host of ['tailfuse.com', 'www.tailfuse.com']) {
   for (const path of PAGES) {
-    test(`GET ${host}${path} is a 302 to tailfuse.ailio.dev`, async () => {
+    test(`GET ${host}${path} is a 301 to tailfuse.ailio.dev`, async () => {
       const res = await call(`https://${host}${path}?a=1&b=two`);
-      assert.equal(res.status, 302);
+      assert.equal(res.status, 301);
       assert.equal(res.headers.get('location'), `https://tailfuse.ailio.dev${path}?a=1&b=two`);
     });
   }
-  test(`HEAD ${host}/privacy is a 302 too`, async () => {
+  test(`HEAD ${host}/privacy is a 301 too`, async () => {
     const res = await call(`https://${host}/privacy`, { method: 'HEAD' });
-    assert.equal(res.status, 302);
+    assert.equal(res.status, 301);
     assert.equal(res.headers.get('location'), 'https://tailfuse.ailio.dev/privacy');
   });
 }
