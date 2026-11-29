@@ -1,0 +1,24 @@
+<!doctype html>
+<!--
+  The share image, apps/site/public/og.png (1200x630). Render it from the repo root:
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --hide-scrollbars \
+    --force-color-profile=srgb --window-size=1200,630 --virtual-time-budget=3000 \
+    --screenshot=apps/site/public/og.png "file://$PWD/scripts/og-card.html"
+-->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; width: 1200px; height: 630px; background: #18191b; color: #eff0f1; overflow: hidden; }
+  body { position: relative; font-family: "Host Grotesk", system-ui, sans-serif; }
+  .brand { position: absolute; left: 72px; top: 66px; display: flex; align-items: center; gap: 16px; font-weight: 600; font-size: 32px; letter-spacing: -0.01em; }
+  .brand svg { width: 52px; height: 42px; }
+  h1 { position: absolute; left: 72px; top: 182px; margin: 0; font-weight: 600; font-size: 72px; line-height: 1.04; letter-spacing: -0.035em; }
+  .foot { position: absolute; left: 72px; top: 534px; font: 400 23px/1 "JetBrains Mono", monospace; color: #9a9ca1; }
+  .foot b { color: #ff4a1f; font-weight: 400; }
+  .art { position: absolute; left: 746px; top: 172px; width: 352px; height: 286px; }
+</style></head><body>
+  <div class="brand"><svg viewBox="123 149 266 214"><g fill="#eff0f1"><circle cx="150" cy="176" r="27"/><circle cx="150" cy="256" r="27"/><circle cx="150" cy="336" r="27"/><circle cx="214" cy="176" r="27"/><circle cx="214" cy="336" r="27"/></g><g fill="#ff4a1f"><circle cx="298" cy="176" r="27"/><circle cx="362" cy="176" r="27"/><circle cx="298" cy="336" r="27"/><circle cx="362" cy="256" r="27"/><circle cx="362" cy="336" r="27"/><rect x="187" y="229" width="138" height="54" rx="27"/></g></svg>Tailfuse</div>
+  <h1>Several Tailscale<br>tailnets, online<br>at once.</h1>
+  <svg class="art" viewBox="0 0 352 286"><g fill="#eff0f1"><circle cx="39" cy="39" r="39"/><circle cx="121" cy="39" r="39"/><circle cx="39" cy="143" r="39"/><circle cx="39" cy="247" r="39"/><circle cx="121" cy="247" r="39"/></g><g fill="#ff4a1f"><circle cx="231" cy="39" r="39"/><circle cx="313" cy="39" r="39"/><circle cx="313" cy="143" r="39"/><circle cx="231" cy="247" r="39"/><circle cx="313" cy="247" r="39"/><rect x="88" y="104" width="176" height="78" rx="39"/></g></svg>
+  <div class="foot">Free for two tailnets · macOS, Windows, Linux · <b>tailfuse.ailio.dev</b></div>
+</body></html>
