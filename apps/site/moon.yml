@@ -23,7 +23,12 @@ tasks:
     command: 'npx wrangler deploy --dry-run'
     inputs: ['@group(sources)']
 
-  # Production: tailfuse.com. Local only, never from CI.
+  # The Worker's host routing and helpers (node:test, no dependencies).
+  test:
+    command: 'node --test src/worker.test.js'
+    inputs: ['src/**/*']
+
+  # Production: tailfuse.ailio.dev and tailfuse.com. Local only, never from CI.
   deploy:
     command: 'npx wrangler deploy'
     inputs: ['@group(sources)']

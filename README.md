@@ -169,7 +169,7 @@ It works against the running Tailfuse (the app, or `tailfuse up`).
 | `crates/licgen` | Vendor-only license key signer (not distributed) |
 | `apps/desktop/` | Tauri menu-bar app (Rust + vanilla frontend), with automatic updates |
 | `apps/desktop/macos/` | The macOS Every app tunnel: a NetworkExtension system extension and its Swift control library |
-| `apps/site/` | tailfuse.com: a Cloudflare Worker with static assets (downloads, license keys, Stripe receipts) |
+| `apps/site/` | tailfuse.ailio.dev (tailfuse.com keeps the download, update and API paths): a Cloudflare Worker with static assets (downloads, license keys, Stripe receipts) |
 | `apps/mobile/` | The iOS and Android app: an Expo interface plus native VPN shells (not yet released) |
 | `engines/mobile/` | The Go engine behind the phone apps and the macOS tunnel, with the gomobile bindings (`scripts/build-engine.sh`) |
 | `brand/` | The icon and mark sources; `scripts/gen-icons.sh` renders every app icon from them |

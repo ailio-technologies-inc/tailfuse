@@ -1,5 +1,5 @@
-# tailfuse.com: everything here is public. Search engines and AI crawlers are welcome.
-# A plain-text summary for language models: https://tailfuse.com/llms.txt
+# tailfuse.ailio.dev: everything here is public. Search engines and AI crawlers are welcome.
+# A plain-text summary for language models: https://tailfuse.ailio.dev/llms.txt
 
 User-agent: *
 Allow: /
@@ -25,4 +25,4 @@ User-agent: MistralAI-User
 Allow: /
 Disallow: /api/
 
-Sitemap: https://tailfuse.com/sitemap.xml
+Sitemap: https://tailfuse.ailio.dev/sitemap.xml

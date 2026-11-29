@@ -99,7 +99,7 @@ jobs:
       - uses: jdx/mise-action@v2
         with:
           install_args: node go aqua:moonrepo/moon
-      - run: moon run site:check
+      - run: moon run site:check site:test
       - name: Engine (Go)
         run: moon run mobile-engine:fmt-check mobile-engine:vet mobile-engine:test
       - name: Mobile app
