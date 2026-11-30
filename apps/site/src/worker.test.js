@@ -39,6 +39,9 @@ test('tailfuse.ailio.dev serves the pages', async () => {
     assert.equal(res.status, 200, path);
     assert.equal(await res.text(), ASSET);
     assert.ok(res.headers.get('content-security-policy'));
+    // Cloudflare Web Analytics' injected beacon may load and report (the owner, 2026-11-29).
+    assert.match(res.headers.get('content-security-policy'), /script-src [^;]*https:\/\/static\.cloudflareinsights\.com/);
+    assert.match(res.headers.get('content-security-policy'), /connect-src [^;]*https:\/\/cloudflareinsights\.com/);
   }
 });
 

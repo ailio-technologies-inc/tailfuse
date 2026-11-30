@@ -482,12 +482,13 @@ const SECURITY_HEADERS = {
   'cross-origin-opener-policy': 'same-origin',
   'content-security-policy': [
     "default-src 'self'",
-    // Google Analytics (consent.js, /data/consent): its tag and where it sends hits.
-    "script-src 'self' https://www.googletagmanager.com",
+    // Google Analytics (consent.js, /data/consent): its tag and where it sends hits. Cloudflare Web Analytics: the beacon the
+    // zone injects into every page (static.cloudflareinsights.com) and where it reports (cloudflareinsights.com).
+    "script-src 'self' https://www.googletagmanager.com https://static.cloudflareinsights.com",
     "style-src 'self' https://fonts.googleapis.com",
     "font-src https://fonts.gstatic.com",
     "img-src 'self' data: https://*.google-analytics.com https://www.googletagmanager.com",
-    "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
+    "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://cloudflareinsights.com",
     "form-action 'self'",
     "frame-ancestors 'none'",
     "base-uri 'self'",
