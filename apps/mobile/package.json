@@ -35,11 +35,12 @@
   "devDependencies": {
     "@bacons/apple-targets": "^5.0.0",
     "@types/react": "^19.3.0",
-    "eslint": "^10.15.0",
+    "@typescript-eslint/parser": "^8.74.0",
+    "eslint": "^9.39.1",
     "eslint-config-expo": "^58.0.4",
     "sharp": "^0.35.5",
     "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
@@ -50,10 +51,5 @@
     "test": "node --import tsx --test src/*.test.ts",
     "lint": "expo lint"
   },
-  "private": true,
-  "overrides": {
-    "ts-api-utils": {
-      "typescript": "6.0.3"
-    }
-  }
+  "private": true
 }
