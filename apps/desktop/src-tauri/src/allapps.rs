@@ -140,6 +140,7 @@ pub async fn import(
     computer: &str,
 ) -> Result<serde_json::Value, String> {
     let out = tailfuse_core::sync::link(cfg, computer).map_err(|e| format!("{e:#}"))?;
+    set_unlocked(&cfg.license).await?;
     call("import_setup", serde_json::json!({ "link": out.link })).await
 }
 
@@ -226,8 +227,19 @@ pub async fn login(name: &str) -> Result<Option<String>, String> {
     login_url(name).await
 }
 
+/// Tells the engine whether this computer's license lifts the free limit. The engine keeps its own
+/// `unlocked` flag (on phones the store's purchase sets it) and refuses a third tailnet without it,
+/// so a licensed Mac must set it before adding or importing tailnets. The license's own
+/// `max_profiles` is still checked by the app (`license::check`) before it asks the engine.
+async fn set_unlocked(license_key: &str) -> Result<(), String> {
+    let on = !license_key.trim().is_empty() && tailfuse_core::license::verify(license_key).is_ok();
+    call("set_unlocked", serde_json::json!({ "on": on })).await?;
+    Ok(())
+}
+
 /// A new tailnet in the tunnel, its sign-in started; answers the name the engine gave it.
-pub async fn add_profile() -> Result<String, String> {
+pub async fn add_profile(license_key: &str) -> Result<String, String> {
+    set_unlocked(license_key).await?;
     let made = call("add_profile", serde_json::json!({})).await?;
     made["name"]
         .as_str()

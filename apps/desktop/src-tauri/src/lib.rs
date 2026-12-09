@@ -738,13 +738,14 @@ async fn sign_in_new_tailnet(
     state: State<'_, SharedState>,
     app: AppHandle,
 ) -> Result<String, String> {
-    {
+    let license_key = {
         let cfg = state.cfg.lock().await;
         license::check(cfg.profiles.len() + 1, &cfg.license).map_err(|e| e.to_string())?;
-    }
+        cfg.license.clone()
+    };
     if allapps::is_on(&state.cfg_path) {
         // The tunnel's engine makes the tailnet and starts its sign-in; the page opens here.
-        let name = allapps::add_profile().await?;
+        let name = allapps::add_profile(&license_key).await?;
         if let Some(url) = allapps::login_url(&name).await? {
             let _ = app.opener().open_url(url, None::<&str>);
         }
