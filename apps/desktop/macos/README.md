@@ -82,7 +82,12 @@ real addresses come back when the other client lets go of the ranges. A name two
 still refused.
 
 What does not work in this mode is a bare `100.x` address typed by hand: it goes to the other
-client. The window says so (Settings > Every app: "Synthetic-only mode: utun6 holds the Tailscale
+client. Nor does a custom domain the tunnel has not learned yet (a public DNS name that points at a
+tailnet device, such as `admin.clinicly.ailio.dev`): the system asks public DNS for it, gets the
+real `100.x` address, and sends it to the other client. Add its domain to the tailnet in Settings,
+or check it once with Settings' host test, and the tunnel owns it from then on. Remembered names
+are re-checked every learning round through the tunnel's own answers (`RouteTable.SetUnmap`), so
+synthetic answers do not make the tunnel forget them. The window says so (Settings > Every app: "Synthetic-only mode: utun6 holds the Tailscale
 range…"), the engine's state has it as `all_apps_range_holder`, and `tailfuse status` prints it from
 what the app last heard (`all-apps-status.json` beside the config). Use the device's name
 (`host.tailnet.ts.net`, or a domain the tailnet serves), or disconnect the Tailscale app.

@@ -44,6 +44,22 @@ type RouteTable struct {
 	// stop passthrough from sending an off tailnet's names to the internet.
 	claims     map[string][]string
 	claimsFile string
+
+	// unmap turns one of this engine's own synthetic DNS answers back into
+	// the real address it stands for (SetUnmap); nil outside all-apps mode.
+	unmap func(netip.Addr) (netip.Addr, bool)
+}
+
+// SetUnmap gives the table the packet path's pool (nil to drop it). In
+// all-apps mode a remembered host is one of the tunnel's own names, so the
+// system resolver asks the tunnel's DNS for it, which may answer with a
+// synthetic address (always, in synthetic-only mode); without this the
+// re-check would read that as the host no longer pointing at its tailnet,
+// and forget it.
+func (rt *RouteTable) SetUnmap(f func(netip.Addr) (netip.Addr, bool)) {
+	rt.mu.Lock()
+	rt.unmap = f
+	rt.mu.Unlock()
 }
 
 // Resolver looks a name up in ordinary DNS.
@@ -281,6 +297,11 @@ func (rt *RouteTable) lookupTailnet(ctx context.Context, host string) string {
 	owners := map[string]bool{}
 	for _, a := range addrs {
 		a = a.Unmap()
+		if rt.unmap != nil {
+			if real, ok := rt.unmap(a); ok {
+				a = real.Unmap()
+			}
+		}
 		if !IsTailscaleIP(a) {
 			continue
 		}
