@@ -59,6 +59,8 @@ type Options struct {
 // concurrent use.
 type Engine struct {
 	opts Options
+	// rangeHook replaces the platform's ranges watch (ranges.go) in tests.
+	rangeHook func(context.Context) (rangeSource, <-chan struct{})
 
 	// opMu serialises everything that changes the config or the nodes.
 	opMu sync.Mutex
@@ -818,12 +820,18 @@ type State struct {
 	// All-apps mode (allapps.go). AllApps is the saved setting. The shell
 	// uses all-apps network settings when AllApps is true and AllAppsError
 	// is "", else proxy settings. AllAppsActive: the tun is attached.
-	AllApps       bool           `json:"all_apps"`
-	AllAppsActive bool           `json:"all_apps_active"`
-	AllAppsError  string         `json:"all_apps_error"`
-	Tunnel        TunnelSettings `json:"tunnel"`
-	Profiles      []ProfileState `json:"profiles"`
-	Tunnels       []Tunnel       `json:"tunnels"`
+	AllApps       bool   `json:"all_apps"`
+	AllAppsActive bool   `json:"all_apps_active"`
+	AllAppsError  string `json:"all_apps_error"`
+	// AllAppsRangeHolder: while packets run, who holds the Tailscale ranges
+	// (100.64.0.0/10, fd7a:115c:a1e0::/48) instead of the tunnel, e.g.
+	// "utun6 (the Tailscale app)"; "" when the tunnel does. While set, DNS
+	// answers every owned name with a synthetic address (198.18.0.0/15 and
+	// its v6 range): names work, bare 100.x addresses go to that client.
+	AllAppsRangeHolder string         `json:"all_apps_range_holder"`
+	Tunnel             TunnelSettings `json:"tunnel"`
+	Profiles           []ProfileState `json:"profiles"`
+	Tunnels            []Tunnel       `json:"tunnels"`
 }
 
 // ProfileState is one tailnet in State.
@@ -874,6 +882,9 @@ func (e *Engine) State() State {
 		st.Passthrough = e.passthrough.Load() && !e.aa.active
 		st.AllAppsActive = e.aa.active
 		st.AllAppsError = e.aa.err
+		if e.aa.active {
+			st.AllAppsRangeHolder = e.aa.rangeHolder
+		}
 		if st.AllApps && e.aa.mux == nil && st.AllAppsError == "" {
 			st.AllAppsError = "all-apps mode is not available here"
 		}

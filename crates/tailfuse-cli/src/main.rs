@@ -400,7 +400,10 @@ fn cmd_down() -> Result<()> {
 }
 
 async fn cmd_status() -> Result<()> {
-    let (cfg, _) = load()?;
+    let (cfg, path) = load()?;
+    if let Some(line) = all_apps_line(&path) {
+        println!("{line}\n");
+    }
     let set = daemon::DaemonSet::start(&cfg).await?;
     println!(
         "{:<12} {:<12} {:<24} TAILSCALE IPs",
@@ -424,6 +427,24 @@ async fn cmd_status() -> Result<()> {
     }
     set.stop().await;
     Ok(())
+}
+
+/// What the Mac app last heard from the "Every app" tunnel (tailfuse_core::allapps), when the
+/// mode is chosen.
+fn all_apps_line(cfg_path: &std::path::Path) -> Option<String> {
+    use tailfuse_core::allapps;
+    if !allapps::chosen(cfg_path) {
+        return None;
+    }
+    Some(match allapps::read(cfg_path) {
+        Some(st) if st.fresh() => match st.synthetic_only_note() {
+            Some(note) => format!("Every app: on, synthetic-only. {note}"),
+            None if st.active => "Every app: on; the tunnel holds the Tailscale ranges.".into(),
+            None => "Every app: on; the tunnel is not connected.".into(),
+        },
+        _ => "Every app: on (the tunnel's state is unknown: open the Tailfuse app to refresh it)."
+            .into(),
+    })
 }
 
 fn cmd_test(hostname: &str) -> Result<()> {
