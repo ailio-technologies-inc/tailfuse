@@ -58,6 +58,32 @@
       ],
       "@bacons/apple-targets",
       "./plugins/withTailfuseAndroid"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "build": {
+          "experimental": {
+            "ios": {
+              "appExtensions": [
+                {
+                  "bundleIdentifier": "com.ailio.tailfuse.tunnel",
+                  "targetName": "tunnel",
+                  "entitlements": {
+                    "com.apple.developer.networking.networkextension": [
+                      "packet-tunnel-provider"
+                    ],
+                    "com.apple.security.application-groups": [
+                      "group.com.ailio.tailfuse"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "projectId": "2d8c619e-a18e-461a-8f52-dffa5527d0ce"
+      }
+    },
+    "owner": "luigiplr"
   }
 }

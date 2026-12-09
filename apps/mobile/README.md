@@ -28,6 +28,7 @@ packet tunnel, so try it on a phone.
 
 On the Apple developer account, before the first signed build:
 
+- Enroll in the Apple Developer Program as an **organization**; App Review guideline 5.4 requires this for VPN apps.
 - App IDs `com.ailio.tailfuse` and `com.ailio.tailfuse.tunnel`, each with the **Network
   Extensions** capability (packet tunnel) and the **App Groups** capability set to
   `group.com.ailio.tailfuse` (create the group too).
@@ -39,20 +40,26 @@ Then:
 export APPLE_TEAM_ID=<your 10-character team id>  # or put it in .env.local; app.config.ts signs both targets with it
 npx expo prebuild --platform ios --clean
 npx expo run:ios --device --configuration Release  # a phone on USB, Xcode signing
-# or in the cloud: npx eas-cli@latest build --platform ios (EAS makes profiles for both bundle ids)
 ```
 
-For TestFlight, bump `expo.ios.buildNumber` in `app.json` (App Store Connect refuses a number it
-has seen), archive in Xcode or with `xcodebuild archive`, then export the `.ipa` and upload it with
-Transporter or `xcrun altool --upload-app`:
+For TestFlight, use the production profile in `eas.json`. Build locally so the gitignored engine
+framework is present; a cloud build needs a hook that builds it on the worker first. Link the Expo
+project once, then build and upload:
 
 ```sh
-xcodebuild -exportArchive -archivePath build/Tailfuse.xcarchive \
-  -exportOptionsPlist scripts/ExportOptions.plist -exportPath build/export
+npx eas-cli@latest init                         # first time only
+npx eas-cli@latest build --platform ios --profile production --local
+npx eas-cli@latest submit --platform ios
 ```
 
-`app.json` does not set `ITSAppUsesNonExemptEncryption`: the tunnel uses WireGuard's encryption,
-so App Store Connect asks the export-compliance question for each build.
+EAS can manage the distribution certificate and provisioning profiles for both bundle IDs. Before
+each new upload, bump `expo.ios.buildNumber` in `app.json` (App Store Connect refuses a number it
+has seen). The uploaded build appears in TestFlight after Apple processes it; add it to an internal
+group and test both VPN modes and the in-app purchase on physical iPhones before App Review.
+
+`app.json` deliberately does not set `ITSAppUsesNonExemptEncryption`: the tunnel uses WireGuard's
+encryption, so answer App Store Connect's export-compliance questions for each build rather than
+claiming the HTTPS-only exemption.
 
 `modules/tailfuse-engine/ios/README.md` explains how the pieces fit and what to check on the phone.
 
