@@ -157,6 +157,7 @@ pub fn record_status(cfg_path: &Path, engine_state: Option<&serde_json::Value>) 
         Some(l) => {
             l.active != st.active
                 || l.range_holder != st.range_holder
+                || l.profiles != st.profiles
                 || st.updated.saturating_sub(l.updated) >= 60
         }
         None => true,

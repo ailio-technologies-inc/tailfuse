@@ -404,29 +404,54 @@ async fn cmd_status() -> Result<()> {
     if let Some(line) = all_apps_line(&path) {
         println!("{line}\n");
     }
+    // "Every app": the tunnel holds the tailnets, and the app records their state. Starting this
+    // computer's own nodes to ask would put them online beside the tunnel's.
+    if tailfuse_core::allapps::chosen(&path) {
+        // An app before 0.1.42 records no profiles: ask the nodes as before.
+        let recorded =
+            tailfuse_core::allapps::read(&path).filter(|s| s.fresh() && !s.profiles.is_empty());
+        if let Some(st) = recorded {
+            print_profiles(st.profiles.iter().map(|p| {
+                (
+                    p.name.clone(),
+                    p.state(),
+                    p.hostname.clone(),
+                    p.ips.join(", "),
+                )
+            }));
+            return Ok(());
+        }
+    }
     let set = daemon::DaemonSet::start(&cfg).await?;
+    let rows: Vec<_> = set
+        .status()
+        .await
+        .into_iter()
+        .map(|ps| {
+            let state = if !ps.error.is_empty() {
+                format!("error: {}", ps.error)
+            } else if ps.online {
+                "online".to_string()
+            } else {
+                "logged out".to_string()
+            };
+            (ps.name, state, ps.hostname, ps.tailscale_ips.join(", "))
+        })
+        .collect();
+    print_profiles(rows);
+    set.stop().await;
+    Ok(())
+}
+
+/// The profile table of `tailfuse status`: (profile, state, hostname, Tailscale IPs).
+fn print_profiles(rows: impl IntoIterator<Item = (String, String, String, String)>) {
     println!(
         "{:<12} {:<12} {:<24} TAILSCALE IPs",
         "PROFILE", "STATE", "HOSTNAME"
     );
-    for ps in set.status().await {
-        let state = if !ps.error.is_empty() {
-            format!("error: {}", ps.error)
-        } else if ps.online {
-            "online".to_string()
-        } else {
-            "logged out".to_string()
-        };
-        println!(
-            "{:<12} {:<12} {:<24} {}",
-            ps.name,
-            state,
-            ps.hostname,
-            ps.tailscale_ips.join(", ")
-        );
+    for (name, state, hostname, ips) in rows {
+        println!("{name:<12} {state:<12} {hostname:<24} {ips}");
     }
-    set.stop().await;
-    Ok(())
 }
 
 /// What the Mac app last heard from the "Every app" tunnel (tailfuse_core::allapps), when the
