@@ -5,6 +5,7 @@
 //! HTTP CONNECT by hostname suffix, PAC generation, local TCP tunnels, and
 //! offline license verification.
 
+pub mod allapps;
 pub mod config;
 pub mod daemon;
 pub mod license;

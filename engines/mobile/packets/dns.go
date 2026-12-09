@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
@@ -18,7 +19,10 @@ import (
 //   - a name one tailnet owns is looked up in that tailnet's own DNS and
 //     answered with addresses the phone can route: the device's real
 //     Tailscale address when only that tailnet has it, otherwise a stable
-//     synthetic address mapped to (tailnet, real address);
+//     synthetic address mapped to (tailnet, real address). In synthetic-only
+//     mode (SetSyntheticOnly: another interface holds the Tailscale ranges,
+//     so the tunnel's routes to them are not the system's) every address is
+//     answered synthetic;
 //   - a name two tailnets claim: REFUSED;
 //   - a name of an off tailnet (paused, signed out, or a domain it served
 //     when it last ran): SERVFAIL, never looked up anywhere else;
@@ -38,6 +42,9 @@ type dnsServer struct {
 	logf   func(string, ...any)
 	stats  *Stats
 	cache  *dnsCache
+	// synthOnly: answer every owned address from the pool, never a real
+	// Tailscale address (Mux.SetSyntheticOnly).
+	synthOnly atomic.Bool
 }
 
 const (
@@ -174,12 +181,12 @@ func (s *dnsServer) answerOwned(ctx context.Context, tailnet, name string, q dns
 	var out []dnsmessage.Resource
 	ttl := e.ttl(s.now())
 	for _, a := range e.addrs {
-		mapped, real, ok := s.mapAddr(tailnet, a)
+		mapped, short, ok := s.mapAddr(tailnet, a)
 		if !ok {
 			continue
 		}
 		t := min(ttl, uint32(s.lim.SyntheticTTL/time.Second))
-		if real {
+		if short {
 			t = min(ttl, uint32(s.lim.RealTTL/time.Second))
 		}
 		rh := dnsmessage.ResourceHeader{Name: q.Name, Class: dnsmessage.ClassINET, TTL: t}
@@ -196,13 +203,23 @@ func (s *dnsServer) answerOwned(ctx context.Context, tailnet, name string, q dns
 }
 
 // mapAddr is the address the phone should use for a, which tailnet's DNS
-// returned. real: a is answered unchanged as a uniquely owned Tailscale
-// address (a shorter TTL, since ownership can change).
+// returned. short: the answer takes the shorter real-address TTL, since what
+// decided it can change: a is a uniquely owned Tailscale address, answered
+// unchanged, or (synthetic-only mode) the pool address standing in for one,
+// so clients move back to the real address soon after the ranges return.
 func (s *dnsServer) mapAddr(tailnet string, a netip.Addr) (netip.Addr, bool, bool) {
 	a = a.Unmap()
 	if IsTailscaleIP(a) {
 		if t, v := s.rules.ClassifyAddr(a); v == Owned && t == tailnet {
-			return a, true, true
+			if !s.synthOnly.Load() {
+				return a, true, true
+			}
+			synth, err := s.pool.Get(tailnet, a)
+			if err != nil {
+				s.logf("dns: %v", err)
+				return netip.Addr{}, false, false
+			}
+			return synth, true, true
 		}
 	} else if s.routes == nil || !s.routes.Routes(tailnet, a) {
 		return a, false, true // reached over the phone's own network

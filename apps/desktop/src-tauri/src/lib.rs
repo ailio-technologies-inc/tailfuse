@@ -89,6 +89,9 @@ struct AllAppsView {
     available: bool,
     on: bool,
     tunnel: String,
+    /// Who holds the Tailscale ranges instead of the tunnel ("" when it does): while set, the
+    /// tunnel answers names with synthetic addresses only and bare 100.x addresses go elsewhere.
+    range_holder: String,
 }
 
 #[derive(Serialize)]
@@ -215,6 +218,10 @@ async fn get_state(app: AppHandle, state: State<'_, SharedState>) -> Result<Stat
             } else {
                 "none".into()
             },
+            range_holder: engine
+                .as_ref()
+                .map(allapps::range_holder)
+                .unwrap_or_default(),
         },
     })
 }
@@ -624,6 +631,7 @@ fn refresh_tray(app: &AppHandle) {
         // All-apps mode: the tunnel's engine holds the tailnets (allapps.rs).
         if allapps::is_on(&state.cfg_path) {
             let engine = allapps::call("state", serde_json::Value::Null).await.ok();
+            allapps::record_status(&state.cfg_path, engine.as_ref());
             let stats = engine.as_ref().map(allapps::statuses).unwrap_or_default();
             rebuild_tray_menu(&app, &state, &stats, engine.is_some());
             return;

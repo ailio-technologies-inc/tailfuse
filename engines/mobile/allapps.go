@@ -65,6 +65,11 @@ type allApps struct {
 	dev    packets.Device // nil while no tun is attached
 	active bool
 	err    string // why packets could not start this session; "" when none
+	// rangeHolder: who holds the Tailscale ranges instead of the tunnel
+	// (ranges.go), "" while the tunnel does or no tun is attached. While set,
+	// DNS answers are synthetic only.
+	rangeHolder string
+	stopWatch   context.CancelFunc // the ranges watcher of the attached tun
 }
 
 // allAppsWanted: the nodes of a running engine should get a Tun.
@@ -107,6 +112,7 @@ func (e *Engine) linkFor(name string) tun.Device {
 func (e *Engine) closeMux() {
 	e.mu.Lock()
 	m, dev := e.aa.mux, e.aa.dev
+	e.stopRangeWatchLocked()
 	e.aa.mux, e.aa.dev, e.aa.active = nil, nil, false
 	e.mu.Unlock()
 	if dev != nil {
@@ -212,6 +218,14 @@ func (e *Engine) StartPackets(dev packets.Device) error {
 	}
 	old := e.aa.dev
 	e.aa.dev, e.aa.active, e.aa.err = dev, true, ""
+	e.stopRangeWatchLocked()
+	ctx, cancel := context.WithCancel(context.Background())
+	if src, wake := e.rangeWatch(ctx); src != nil {
+		e.aa.stopWatch = cancel
+		go e.watchRanges(ctx, m, src, wake)
+	} else {
+		cancel()
+	}
 	e.mu.Unlock()
 	if old != nil {
 		old.Close()
@@ -223,6 +237,7 @@ func (e *Engine) StartPackets(dev packets.Device) error {
 		mine := e.aa.dev == dev
 		if mine {
 			e.aa.dev, e.aa.active = nil, false
+			e.stopRangeWatchLocked()
 			if err != nil {
 				e.aa.err = "the tunnel stopped: " + err.Error()
 			}
@@ -246,12 +261,36 @@ func (e *Engine) StopPackets() {
 	e.mu.Lock()
 	dev := e.aa.dev
 	e.aa.dev, e.aa.active = nil, false
+	e.stopRangeWatchLocked()
 	e.mu.Unlock()
 	if dev != nil {
 		dev.Close()
 	}
 	e.applyPassthrough()
 	e.changed()
+}
+
+// rangeWatch is the ranges source and its change feed for one attached tun,
+// ended with ctx: the test hook when set, else the platform's (ranges_*.go).
+// A nil source: nothing to watch.
+func (e *Engine) rangeWatch(ctx context.Context) (rangeSource, <-chan struct{}) {
+	if e.rangeHook != nil {
+		return e.rangeHook(ctx)
+	}
+	return rangeWatch(ctx)
+}
+
+// stopRangeWatchLocked ends the ranges watcher, if one runs, and forgets the
+// holder (the next tun is checked afresh). Caller holds e.mu.
+func (e *Engine) stopRangeWatchLocked() {
+	if e.aa.stopWatch != nil {
+		e.aa.stopWatch()
+		e.aa.stopWatch = nil
+	}
+	e.aa.rangeHolder = ""
+	if e.aa.mux != nil {
+		e.aa.mux.SetSyntheticOnly(false)
+	}
 }
 
 // applyPassthrough: passthrough only applies while the system proxy is the

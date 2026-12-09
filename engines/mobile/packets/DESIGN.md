@@ -97,6 +97,16 @@ an address not yet learned. A non-Tailscale address is returned unchanged
 optional `RouteChecker` says the tailnet routes it (subnet routes). Then it
 gets a synthetic address too.
 
+**Synthetic-only mode** (`Mux.SetSyntheticOnly`). On a Mac where another
+client (the official Tailscale app) holds the Tailscale ranges, the system
+installs the tunnel's routes to them scoped to its interface, so a real
+`100.x` answer would leave by the other client. The engine detects it
+(`../ranges.go`) and switches the responder to answering every owned address
+from the pool, with the 60 s real-address TTL so clients move back soon after
+the ranges return. Lookups are cached before mapping, so the switch takes
+effect on the next answer. Nothing else changes: conflicts are still refused,
+and traffic to a pool address is carried as above.
+
 ## Packet rules
 
 A new flow is classified once. After that, packets use the flow table.

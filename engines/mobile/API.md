@@ -154,6 +154,10 @@ A command that needs the nodes while Tailfuse is off fails with the error `tailf
   "all_apps": true,                // all-apps mode is the saved setting (default)
   "all_apps_active": true,         // the engine is reading the tun
   "all_apps_error": "",            // why this session fell back to proxy mode; "" when it did not
+  "all_apps_range_holder": "",     // while packets run: who holds the Tailscale ranges instead of the
+                                   // tunnel, e.g. "utun6 (the Tailscale app)"; "" when the tunnel does.
+                                   // While set, DNS answers every owned name with a synthetic address
+                                   // (macOS: engines/mobile/ranges.go; never set on Android)
   "tunnel": {                      // what the shell configures in all-apps mode
     "addresses": ["198.18.0.1/32", "fd5e:9b07:4a1c::1/128"],
     "routes": ["198.18.0.0/15", "100.64.0.0/10", "fd5e:9b07:4a1c::/48", "fd7a:115c:a1e0::/48"],

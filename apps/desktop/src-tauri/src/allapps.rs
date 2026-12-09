@@ -144,6 +144,40 @@ pub async fn import(
     call("import_setup", serde_json::json!({ "link": out.link })).await
 }
 
+/// Records what `tailfuse status` reports of the tunnel (tailfuse_core::allapps): written when
+/// it changes and at least once a minute, from the tray's refresh.
+pub fn record_status(cfg_path: &Path, engine_state: Option<&serde_json::Value>) {
+    use std::sync::Mutex;
+    use tailfuse_core::allapps::Status;
+    static LAST: Mutex<Option<Status>> = Mutex::new(None);
+    // No answer from the tunnel reads as inactive, holding nothing.
+    let st = Status::from_engine(engine_state.unwrap_or(&serde_json::Value::Null));
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let due = match last.as_ref() {
+        Some(l) => {
+            l.active != st.active
+                || l.range_holder != st.range_holder
+                || st.updated.saturating_sub(l.updated) >= 60
+        }
+        None => true,
+    };
+    if due {
+        match tailfuse_core::allapps::write(cfg_path, &st) {
+            Ok(()) => *last = Some(st),
+            Err(e) => tracing::warn!("all-apps status: {e}"),
+        }
+    }
+}
+
+/// Who holds the Tailscale ranges instead of the tunnel, from the engine's state ("" when the
+/// tunnel does): the window says so while it is set (synthetic-only mode).
+pub fn range_holder(engine_state: &serde_json::Value) -> String {
+    engine_state["all_apps_range_holder"]
+        .as_str()
+        .unwrap_or("")
+        .to_string()
+}
+
 /// The sign-in links the engine is waiting on, by tailnet.
 pub fn auth_urls(engine_state: &serde_json::Value) -> Vec<(String, String)> {
     engine_state["profiles"]

@@ -189,6 +189,19 @@ func (m *Mux) Flows() int { return m.flows.len() }
 // Pool is the synthetic address pool.
 func (m *Mux) Pool() *Pool { return m.pool }
 
+// SetSyntheticOnly switches the DNS responder to answering every owned
+// address from the pool (on) or back to real Tailscale addresses where a
+// tailnet uniquely owns them (off). For when another interface holds the
+// Tailscale ranges: the tunnel's routes to them are then scoped to the tun,
+// so only the synthetic ranges reach it. Answers change at once (the cache
+// holds tailnet lookups before mapping); clients holding a real address
+// move over when its RealTTL runs out. Traffic to a synthetic address is
+// carried as before, through the pool's mapping.
+func (m *Mux) SetSyntheticOnly(on bool) { m.dns.synthOnly.Store(on) }
+
+// SyntheticOnly reports SetSyntheticOnly's setting.
+func (m *Mux) SyntheticOnly() bool { return m.dns.synthOnly.Load() }
+
 // FlushDNS drops cached lookups of a tailnet (call when it stops or its
 // DNS changes).
 func (m *Mux) FlushDNS(tailnet string) { m.dns.cache.flushTailnet(tailnet) }

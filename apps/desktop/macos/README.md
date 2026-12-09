@@ -64,6 +64,29 @@ extension with `TailfuseTunnel/TailfuseTunnel.entitlements` and the app with
 `Tailfuse.entitlements`, and notarizes and staples. Both profiles expire in 2044. A build
 without the extension hides the switch (`allapps::available`).
 
+## Beside the official Tailscale app
+
+The Tailscale app, connected to any tailnet, holds `100.64.0.0/10` and `fd7a:115c:a1e0::/48`
+first. macOS then installs the tunnel's routes to those ranges scoped to the tunnel's interface
+(`netstat -rn` shows them with the `I` flag), so only sockets bound to it use them: the kernel sends
+a real `100.x` address to the Tailscale app, which does not know that device, and the connection
+times out. Tailfuse's own `198.18.0.0/15` and `fd5e:9b07:4a1c::/48` stay the tunnel's alone.
+
+The engine watches for this (`engines/mobile/ranges.go`): when the tunnel starts and on every
+change to the routing table, it looks for another interface with an unscoped route inside the
+Tailscale ranges (or the tunnel's own route to them left scoped). While it finds one, the tunnel
+is in **synthetic-only mode**: its DNS answers every name a tailnet owns with a synthetic address
+(`198.18.x.x`, and its v6 range) mapped to that device, never the real `100.x` one, so names reach
+the right tailnet in every app. Those answers have the short 60-second TTL of real ones, and the
+real addresses come back when the other client lets go of the ranges. A name two tailnets claim is
+still refused.
+
+What does not work in this mode is a bare `100.x` address typed by hand: it goes to the other
+client. The window says so (Settings > Every app: "Synthetic-only mode: utun6 holds the Tailscale
+range…"), the engine's state has it as `all_apps_range_holder`, and `tailfuse status` prints it from
+what the app last heard (`all-apps-status.json` beside the config). Use the device's name
+(`host.tailnet.ts.net`, or a domain the tailnet serves), or disconnect the Tailscale app.
+
 ## The window in all-apps mode
 
 The window, the tray and the menu-bar icon read the tunnel's engine. Signing in, switching a
