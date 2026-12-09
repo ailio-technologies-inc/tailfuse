@@ -25,6 +25,44 @@ pub struct Status {
     /// Seconds since the epoch when the app wrote this.
     #[serde(default)]
     pub updated: u64,
+    /// The tunnel's tailnets, as its engine reported them.
+    #[serde(default)]
+    pub profiles: Vec<ProfileLine>,
+}
+
+/// One of the tunnel's tailnets, for `tailfuse status`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProfileLine {
+    pub name: String,
+    #[serde(default)]
+    pub online: bool,
+    #[serde(default)]
+    pub paused: bool,
+    #[serde(default)]
+    pub needs_login: bool,
+    #[serde(default)]
+    pub hostname: String,
+    #[serde(default)]
+    pub ips: Vec<String>,
+    #[serde(default)]
+    pub error: String,
+}
+
+impl ProfileLine {
+    /// The STATE column of `tailfuse status`.
+    pub fn state(&self) -> String {
+        if !self.error.is_empty() {
+            format!("error: {}", self.error)
+        } else if self.online {
+            "online".into()
+        } else if self.paused {
+            "off".into()
+        } else if self.needs_login {
+            "logged out".into()
+        } else {
+            "connecting".into()
+        }
+    }
 }
 
 impl Status {
@@ -37,6 +75,29 @@ impl Status {
                 .unwrap_or("")
                 .to_string(),
             updated: now(),
+            profiles: state["profiles"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|p| {
+                    let s = |k: &str| p[k].as_str().unwrap_or("").to_string();
+                    let b = |k: &str| p[k].as_bool().unwrap_or(false);
+                    ProfileLine {
+                        name: s("name"),
+                        online: b("online"),
+                        paused: b("paused"),
+                        needs_login: b("needs_login"),
+                        hostname: s("hostname"),
+                        ips: p["ips"]
+                            .as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|x| x.as_str().map(str::to_string))
+                            .collect(),
+                        error: s("error"),
+                    }
+                })
+                .collect(),
         }
     }
 
@@ -100,8 +161,16 @@ mod tests {
         let st = Status::from_engine(&serde_json::json!({
             "all_apps_active": true,
             "all_apps_range_holder": "utun6 (the Tailscale app)",
+            "profiles": [
+                {"name": "ailio", "online": true, "hostname": "mbp", "ips": ["100.67.227.20"]},
+                {"name": "home", "paused": true},
+                {"name": "work", "needs_login": true},
+            ],
         }));
         assert!(st.active && st.fresh());
+        let states: Vec<_> = st.profiles.iter().map(|p| p.state()).collect();
+        assert_eq!(states, ["online", "off", "logged out"]);
+        assert_eq!(st.profiles[0].ips, ["100.67.227.20"]);
         let note = st.synthetic_only_note().unwrap();
         assert!(note.contains("synthetic-only mode because utun6 (the Tailscale app) holds"));
         assert!(note.contains("bare 100.x addresses go to the other client"));
@@ -123,6 +192,7 @@ mod tests {
             active: true,
             range_holder: "utun3".into(),
             updated: now(),
+            profiles: vec![],
         };
         write(&cfg, &st).unwrap();
         assert_eq!(read(&cfg), Some(st.clone()));
