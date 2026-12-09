@@ -445,12 +445,22 @@ async fn cmd_status() -> Result<()> {
 
 /// The profile table of `tailfuse status`: (profile, state, hostname, Tailscale IPs).
 fn print_profiles(rows: impl IntoIterator<Item = (String, String, String, String)>) {
+    let rows: Vec<_> = rows.into_iter().collect();
+    // Columns as wide as their longest entry (a tailnet named "ideasforchange" pushed the rest out).
+    let w = |f: fn(&(String, String, String, String)) -> usize, min: usize| {
+        rows.iter().map(f).max().unwrap_or(0).max(min)
+    };
+    let (wn, ws, wh) = (
+        w(|r| r.0.chars().count(), 7),
+        w(|r| r.1.chars().count(), 5),
+        w(|r| r.2.chars().count(), 8),
+    );
     println!(
-        "{:<12} {:<12} {:<24} TAILSCALE IPs",
+        "{:<wn$}  {:<ws$}  {:<wh$}  TAILSCALE IPs",
         "PROFILE", "STATE", "HOSTNAME"
     );
-    for (name, state, hostname, ips) in rows {
-        println!("{name:<12} {state:<12} {hostname:<24} {ips}");
+    for (name, state, hostname, ips) in &rows {
+        println!("{name:<wn$}  {state:<ws$}  {hostname:<wh$}  {ips}");
     }
 }
 

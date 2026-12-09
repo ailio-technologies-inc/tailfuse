@@ -91,6 +91,15 @@ func (e *Engine) newMuxLocked(stateDir string, routes *RouteTable) error {
 	if err != nil {
 		return err
 	}
+	// The re-check of remembered hosts reads the tunnel's own synthetic
+	// answers through the pool (RouteTable.SetUnmap).
+	routes.SetUnmap(func(a netip.Addr) (netip.Addr, bool) {
+		if !m.Pool().Contains(a) {
+			return netip.Addr{}, false
+		}
+		_, real, ok := m.Pool().Lookup(a)
+		return real, ok
+	})
 	e.mu.Lock()
 	e.aa.mux = m
 	e.mu.Unlock()
