@@ -189,6 +189,7 @@ func (e *Engine) setRangeHolder(m *packets.Mux, holder string) {
 	if prev == holder {
 		return
 	}
+	e.updateHostRoutes()
 	if holder != "" {
 		e.opts.Logf("all-apps mode: %s holds the Tailscale ranges; answering names with synthetic addresses only", holder)
 	} else {

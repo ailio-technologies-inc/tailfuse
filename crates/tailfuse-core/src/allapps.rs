@@ -141,8 +141,9 @@ impl Status {
         }
         Some(format!(
             "\"Every app\" is in synthetic-only mode because {} holds the Tailscale range: names \
-             (<host>.<tailnet>.ts.net or learned custom domains) work, but bare 100.x addresses \
-             go to the other client.",
+             get 198.18.x addresses, and each tailnet device gets its own route past it, so \
+             names, 100.x addresses and public names that point at them all work. An address \
+             two tailnets share goes to the other client.",
             self.range_holder
         ))
     }
@@ -201,7 +202,7 @@ mod tests {
         assert_eq!(st.profiles[0].ips, ["100.67.227.20"]);
         let note = st.synthetic_only_note().unwrap();
         assert!(note.contains("synthetic-only mode because utun6 (the Tailscale app) holds"));
-        assert!(note.contains("bare 100.x addresses go to the other client"));
+        assert!(note.contains("each tailnet device gets its own route past it"));
         assert_eq!(
             Status::from_engine(&serde_json::json!({})).synthetic_only_note(),
             None

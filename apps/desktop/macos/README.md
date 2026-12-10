@@ -88,16 +88,22 @@ the right tailnet in every app. Those answers have the short 60-second TTL of re
 real addresses come back when the other client lets go of the ranges. A name two tailnets claim is
 still refused.
 
-What does not work in this mode is a bare `100.x` address typed by hand: it goes to the other
-client. Nor does a custom domain the tunnel has not learned yet (a public DNS name that points at a
-tailnet device, such as `admin.clinicly.ailio.dev`): the system asks public DNS for it, gets the
-real `100.x` address, and sends it to the other client. Add its domain to the tailnet in Settings,
-or check it once with Settings' host test, and the tunnel owns it from then on. Remembered names
-are re-checked every learning round through the tunnel's own answers (`RouteTable.SetUnmap`), so
-synthetic answers do not make the tunnel forget them. The window says so (Settings > Every app: "Synthetic-only mode: utun6 holds the Tailscale
+The routes do the rest, as they do for the Tailscale app: in this mode every address one of the
+tunnel's tailnets alone has (its online devices, learned each round) also gets a host route into the
+tunnel, `/32` or `/128` (`engines/mobile/hostroutes.go`). A host route is more specific than the
+other client's `/10`, so it is the tunnel's, unscoped. So a bare `100.x` address of a tailnet
+device works, and so does a public DNS name that points at one (`npm.ailio.dev` and
+`admin.clinicly.ailio.dev`, CNAMEs of `tailnet-gateway.ailio.dev` at `100.99.62.54`), without the
+tunnel ever answering that name. An address two tailnets have, or one on this Mac's own interfaces
+(the Tailscale app's own), gets no route and stays the other client's. A route, once added, stays
+while the other client holds the ranges, even after its device goes offline, so a device coming and
+going does not re-apply the tunnel's settings; they all go when the ranges come back. Remembered
+names are re-checked every learning round through the tunnel's own answers (`RouteTable.SetUnmap`),
+so synthetic answers do not make the tunnel forget them. The window says so (Settings > Every app: "Synthetic-only mode: utun6 holds the Tailscale
 range…"), the engine's state has it as `all_apps_range_holder`, and `tailfuse status` prints it from
-what the app last heard (`all-apps-status.json` beside the config). Use the device's name
-(`host.tailnet.ts.net`, or a domain the tailnet serves), or disconnect the Tailscale app.
+what the app last heard (`all-apps-status.json` beside the config). A device that has not been
+seen online since the tunnel started has no route yet: its name still works, its bare address once
+it is learned (within the 30-second learning round).
 
 ## The window in all-apps mode
 

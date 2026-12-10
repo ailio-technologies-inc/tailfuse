@@ -70,6 +70,13 @@ type allApps struct {
 	// DNS answers are synthetic only.
 	rangeHolder string
 	stopWatch   context.CancelFunc // the ranges watcher of the attached tun
+	// hostRoutes: while rangeHolder is set, a /32 or /128 route into the tun
+	// for each address one tailnet alone has (hostroutes.go), so a name that
+	// ordinary DNS points at a tailnet device, or a bare 100.x address,
+	// reaches it past the other client's /10. Only grows while the holder
+	// stays (a device going offline does not re-apply the settings); cleared
+	// when the ranges come back or the tun goes.
+	hostRoutes map[netip.Addr]bool
 }
 
 // allAppsWanted: the nodes of a running engine should get a Tun.
@@ -297,6 +304,7 @@ func (e *Engine) stopRangeWatchLocked() {
 		e.aa.stopWatch = nil
 	}
 	e.aa.rangeHolder = ""
+	e.aa.hostRoutes = nil
 	if e.aa.mux != nil {
 		e.aa.mux.SetSyntheticOnly(false)
 	}
