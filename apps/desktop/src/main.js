@@ -306,7 +306,7 @@ function renderAllApps(a) {
   } else if (a.on && a.range_holder) {
     // Another client (the official Tailscale app, usually) holds 100.64.0.0/10: the tunnel
     // answers names with its own addresses only (engines/mobile/ranges.go).
-    text.textContent = `Synthetic-only mode: ${a.range_holder} holds the Tailscale range. Names (host.tailnet.ts.net, your own domains) work in every app; bare 100.x addresses go to the other client.`;
+    text.textContent = `Synthetic-only mode: ${a.range_holder} holds the Tailscale range. Names get 198.18.x addresses and each tailnet device gets its own route past it, so names, 100.x addresses and public names that point at them work in every app.`;
   } else if (a.on) {
     text.textContent = "Every app on this Mac reaches your tailnets: ssh, database tools, the terminal and browsers.";
   }

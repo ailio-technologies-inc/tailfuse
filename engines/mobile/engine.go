@@ -803,6 +803,7 @@ func (e *Engine) learnOnce(stop chan struct{}) {
 		}
 	}
 	routes.RecheckHosts(ctx)
+	e.updateHostRoutes()
 	e.changed()
 }
 
@@ -884,6 +885,7 @@ func (e *Engine) State() State {
 		st.AllAppsError = e.aa.err
 		if e.aa.active {
 			st.AllAppsRangeHolder = e.aa.rangeHolder
+			st.Tunnel.Routes = append(st.Tunnel.Routes, e.hostRouteCIDRsLocked()...)
 		}
 		if st.AllApps && e.aa.mux == nil && st.AllAppsError == "" {
 			st.AllAppsError = "all-apps mode is not available here"
@@ -949,7 +951,9 @@ func (e *Engine) changed() {
 	b, _ := json.Marshal(st)
 	// "domains" means: re-apply the network settings. That is also needed
 	// when the mode the shell should use changes.
-	dom := strings.Join(st.MatchDomains, ",") + "|all_apps=" + strconv.FormatBool(st.AllApps && st.AllAppsError == "")
+	// The tunnel's routes too: host routes come and go with the Tailscale ranges (hostroutes.go).
+	dom := strings.Join(st.MatchDomains, ",") + "|routes=" + strings.Join(st.Tunnel.Routes, ",") +
+		"|all_apps=" + strconv.FormatBool(st.AllApps && st.AllAppsError == "")
 	e.nmu.Lock()
 	first := e.lastState == nil
 	stateChanged := !bytes.Equal(b, e.lastState)
