@@ -27,8 +27,12 @@ fn node_states_in(
         .keys()
         .filter_map(|name| {
             let b = std::fs::read(dir(name).join("tailscaled.state")).ok()?;
-            (!b.is_empty() && b.len() <= 1 << 20)
-                .then(|| (name.clone(), base64::engine::general_purpose::STANDARD.encode(b)))
+            (!b.is_empty() && b.len() <= 1 << 20).then(|| {
+                (
+                    name.clone(),
+                    base64::engine::general_purpose::STANDARD.encode(b),
+                )
+            })
         })
         .collect()
 }
@@ -235,10 +239,16 @@ mod tests {
             cfg.profiles.insert(n.into(), Default::default());
         }
         std::fs::create_dir_all(tmp.as_path().join("work")).unwrap();
-        std::fs::write(tmp.as_path().join("work/tailscaled.state"), b"{\"_machinekey\":\"\"}").unwrap();
+        std::fs::write(
+            tmp.as_path().join("work/tailscaled.state"),
+            b"{\"_machinekey\":\"\"}",
+        )
+        .unwrap();
         let got = node_states_in(&cfg, |n| tmp.as_path().join(n));
         assert_eq!(got.len(), 1, "{got:?}");
-        let b = base64::engine::general_purpose::STANDARD.decode(&got["work"]).unwrap();
+        let b = base64::engine::general_purpose::STANDARD
+            .decode(&got["work"])
+            .unwrap();
         assert_eq!(b, b"{\"_machinekey\":\"\"}");
         let _ = std::fs::remove_dir_all(&tmp);
     }
