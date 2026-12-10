@@ -1210,11 +1210,14 @@ func (e *Engine) dispatch(req Request) (any, error) {
 		var a struct {
 			Link   string `json:"link"`
 			DryRun bool   `json:"dry_run"`
+			// States: the computer's own tailscaled.state per tailnet, base64 in JSON
+			// (ImportSetupWith). Only the desktop app sends them, for its own tunnel.
+			States map[string][]byte `json:"states"`
 		}
 		if err := decodeArgs(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return e.ImportSetup(a.Link, a.DryRun)
+		return e.ImportSetupWith(a.Link, a.DryRun, a.States)
 	case "set_all_apps":
 		var a struct {
 			On *bool `json:"on"`

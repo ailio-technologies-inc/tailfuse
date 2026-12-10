@@ -193,7 +193,11 @@ is not `needs_login` while Tailfuse is off. `connecting` is true while Tailfuse 
 not paused, its node has not reached running, and neither `needs_login` nor `error` applies. A key
 that expired while Tailfuse was off is only noticed once the node starts. One added by
 `import_setup` is saved `signed_out` in the config: its node is not started (no `auth_url` yet, and no
-memory spent) until `login` is called for it or it is switched on.
+memory spent) until `login` is called for it or it is switched on. The exception is one whose login
+came along: `states` (the desktop app's, for its own all-apps tunnel) holds a `tailscaled.state` per
+tailnet, by the link's names. A tailnet the import adds, or one already here that is not signed in,
+gets that state and starts at once, signed in (`carried`); a signed-in tailnet keeps its own, and a
+state that is not a Tailscale state file is `skipped` and its tailnet added `signed_out`.
 
 ## The free limit
 
@@ -405,7 +409,7 @@ Engine command (works off):
 
 | cmd | args | result |
 |---|---|---|
-| `import_setup` | `{"link": string, "dry_run"?: bool}` | `{"from": string, "added": [name], "already": [name], "needs_unlock": [name], "tunnels_added": [name], "skipped": [{"name": string, "reason": string}]}` |
+| `import_setup` | `{"link": string, "dry_run"?: bool, "states"?: {name: base64}}` | `{"from": string, "added": [name], "already": [name], "needs_unlock": [name], "tunnels_added": [name], "skipped": [{"name": string, "reason": string}], "carried"?: [name]}` |
 
 Rules: a profile whose suffix a tailnet on the phone already owns is listed under `already` and
 left alone. New profiles are added signed out (they show as waiting for a sign-in), keeping the

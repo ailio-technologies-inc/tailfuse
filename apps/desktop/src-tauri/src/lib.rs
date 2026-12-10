@@ -444,6 +444,51 @@ fn open_extension_settings() {
         .status();
 }
 
+/// Turns all-apps mode on: the app's own nodes stop, the tunnel starts, and the computer's setup
+/// goes to it with each tailnet's login (allapps::import), so every tailnet carries on signed in.
+/// A tailnet the tunnel still needs a sign-in for opens in the browser. On failure the app's own
+/// nodes come back; `remember_failure` saves the mode as off (the person's own switch) rather than
+/// leaving it undecided (the default's try at launch, retried next launch).
+async fn turn_on_all_apps(
+    app: &AppHandle,
+    state: &AppState,
+    remember_failure: bool,
+) -> Result<serde_json::Value, String> {
+    stop_inner(state).await;
+    allapps::save(&state.cfg_path, true)?;
+    if let Err(e) = allapps::start(sync::computer_name(), open_extension_settings).await {
+        // Leave things as they were: the app's own nodes back on.
+        if remember_failure {
+            allapps::save(&state.cfg_path, false)?;
+        } else {
+            allapps::forget(&state.cfg_path);
+        }
+        let _ = start_inner(state).await;
+        return Err(e);
+    }
+    let cfg = state.cfg.lock().await.clone();
+    if cfg.profiles.is_empty() {
+        // Nothing to hand over yet; a tailnet added from here signs in inside the tunnel.
+        return Ok(serde_json::Value::Null);
+    }
+    let report = allapps::import(&cfg, &sync::computer_name()).await?;
+    // The engine starts the sign-in of a tailnet that came without a login; give the links a
+    // moment to appear.
+    for _ in 0..20 {
+        let engine = allapps::call("state", serde_json::Value::Null).await?;
+        let urls = allapps::auth_urls(&engine);
+        if !urls.is_empty() {
+            use tauri_plugin_opener::OpenerExt;
+            for (_, url) in urls {
+                let _ = app.opener().open_url(url, None::<&str>);
+            }
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    Ok(report)
+}
+
 /// Turns all-apps mode on or off (allapps.rs). On: the app's own nodes stop, the tunnel starts,
 /// the computer's setup is handed to it, and each tailnet's sign-in opens in the browser. Off: the
 /// tunnel stops and the app's own nodes start again. Answers the import report when turning on.
@@ -457,30 +502,7 @@ async fn set_all_apps(
         return Ok(serde_json::Value::Null);
     }
     if on {
-        stop_inner(&state).await;
-        allapps::save(&state.cfg_path, true)?;
-        if let Err(e) = allapps::start(sync::computer_name(), open_extension_settings).await {
-            // Leave things as they were: the app's own nodes back on.
-            allapps::save(&state.cfg_path, false)?;
-            let _ = start_inner(&state).await;
-            return Err(e);
-        }
-        let cfg = state.cfg.lock().await.clone();
-        let report = allapps::import(&cfg, &sync::computer_name()).await?;
-        // The engine starts each new tailnet's sign-in; give the links a moment to appear.
-        for _ in 0..20 {
-            let engine = allapps::call("state", serde_json::Value::Null).await?;
-            let urls = allapps::auth_urls(&engine);
-            if !urls.is_empty() {
-                use tauri_plugin_opener::OpenerExt;
-                for (_, url) in urls {
-                    let _ = app.opener().open_url(url, None::<&str>);
-                }
-                break;
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-        }
-        Ok(report)
+        turn_on_all_apps(&app, &state, true).await
     } else {
         allapps::stop().await?;
         allapps::save(&state.cfg_path, false)?;
@@ -1854,8 +1876,27 @@ pub fn run() {
             build_tray(app.handle())?;
             spawn_tray_animation(app.handle().clone());
             // All-apps mode: this build's tunnel replaces the one macOS is running (allapps::refresh_extension).
+            // All-apps mode is the default (allapps::undecided): turned on at the first launch
+            // that can, the app's logins carried into the tunnel. Both checks are made before
+            // either task starts, so the default's try and the refresh below never both run.
+            let was_on = app
+                .try_state::<SharedState>()
+                .is_some_and(|state| allapps::is_on(&state.cfg_path));
             if let Some(state) = app.try_state::<SharedState>() {
-                if allapps::is_on(&state.cfg_path) {
+                if !was_on && allapps::undecided(&state.cfg_path) {
+                    let state = Arc::clone(&state);
+                    let handle = app.handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        match turn_on_all_apps(&handle, &state, false).await {
+                            Ok(_) => tracing::info!("all apps: on by default"),
+                            Err(e) => tracing::warn!("all apps: turning it on by default: {e}"),
+                        }
+                        refresh_tray(&handle);
+                    });
+                }
+            }
+            if let Some(state) = app.try_state::<SharedState>() {
+                if was_on {
                     let state = Arc::clone(&state);
                     tauri::async_runtime::spawn(async move {
                         if let Err(e) = allapps::refresh_extension(

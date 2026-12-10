@@ -19,9 +19,16 @@ Tailfuse's own `198.18.0.0/15`, and answers the tailnets' names from a DNS serve
 | The mode: the switch, the hand-over, the window's state | `src-tauri/src/allapps.rs` |
 | Building it into Tailfuse.app and signing | `build-tunnel.sh` |
 
+It is on by default: the first launch of a build that carries the tunnel turns it on
+(`allapps::undecided`), and a try that fails (the extension not approved within ten minutes, say)
+leaves the choice open, so the next launch tries again. Switching it off in Settings is kept.
+
 Turning it on carries the setup over with the link a phone scans (`sync::link`, engine
-`import_setup`): every tailnet, its domains and its local ports. Keys never travel. The tunnel is
-its own device on each tailnet, so each one signs in once more, in the browser.
+`import_setup`): every tailnet, its domains and its local ports. Each tailnet's login goes with it:
+the app hands the tunnel its own `profiles/<name>/tailscaled.state` (engine `import_setup`'s
+`states`), with the app's nodes already stopped, so the tunnel's node carries on as the same device,
+at the same addresses, with no new sign-in. Only a tailnet the app had no login for signs in, in the
+browser. A tailnet already signed in inside the tunnel keeps its own login.
 
 ## Building
 

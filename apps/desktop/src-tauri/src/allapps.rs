@@ -50,6 +50,14 @@ pub fn is_on(cfg_path: &Path) -> bool {
     available() && saved_on(cfg_path)
 }
 
+/// All-apps mode is the default where this build can run it: true while the person has made no
+/// choice yet (no all-apps.json), so the app turns it on at launch (lib.rs, turn_on_all_apps).
+/// Turning it on saves the choice; a try that fails (the tunnel not approved, say) saves
+/// nothing, so the next launch tries again. Switching it off saves `{"on": false}`, kept for good.
+pub fn undecided(cfg_path: &Path) -> bool {
+    available() && !file(cfg_path).exists()
+}
+
 /// The saved choice alone.
 fn saved_on(cfg_path: &Path) -> bool {
     std::fs::read(file(cfg_path))
@@ -63,6 +71,11 @@ pub fn save(cfg_path: &Path, on: bool) -> Result<(), String> {
     let body = serde_json::to_vec(&Saved { on }).map_err(|e| e.to_string())?;
     std::fs::write(file(cfg_path), body)
         .map_err(|e| format!("could not save the all-apps setting: {e}"))
+}
+
+/// Back to undecided: the default's try at launch failed, so the next launch tries again.
+pub fn forget(cfg_path: &Path) {
+    let _ = std::fs::remove_file(file(cfg_path));
 }
 
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
@@ -141,7 +154,13 @@ pub async fn import(
 ) -> Result<serde_json::Value, String> {
     let out = tailfuse_core::sync::link(cfg, computer).map_err(|e| format!("{e:#}"))?;
     set_unlocked(&cfg.license).await?;
-    call("import_setup", serde_json::json!({ "link": out.link })).await
+    // Each tailnet's login goes with it, so turning the mode on signs nothing out.
+    let states = tailfuse_core::allapps::node_states(cfg);
+    call(
+        "import_setup",
+        serde_json::json!({ "link": out.link, "states": states }),
+    )
+    .await
 }
 
 /// Records what `tailfuse status` reports of the tunnel (tailfuse_core::allapps): written when
