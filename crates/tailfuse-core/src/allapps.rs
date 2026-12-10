@@ -9,6 +9,30 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+/// The app's own Tailscale state for each tailnet that has one (its tailscaled's
+/// `profiles/<name>/tailscaled.state`), base64, by profile name: what the app hands the tunnel
+/// with its setup when all-apps mode turns on, so each tailnet carries on signed in rather than
+/// asking for a new sign-in (engines/mobile import_setup's `states`). Read with the app's own
+/// nodes stopped, so no file is mid-write.
+pub fn node_states(cfg: &crate::config::Config) -> std::collections::BTreeMap<String, String> {
+    node_states_in(cfg, crate::config::profile_state_dir)
+}
+
+fn node_states_in(
+    cfg: &crate::config::Config,
+    dir: impl Fn(&str) -> PathBuf,
+) -> std::collections::BTreeMap<String, String> {
+    use base64::Engine;
+    cfg.profiles
+        .keys()
+        .filter_map(|name| {
+            let b = std::fs::read(dir(name).join("tailscaled.state")).ok()?;
+            (!b.is_empty() && b.len() <= 1 << 20)
+                .then(|| (name.clone(), base64::engine::general_purpose::STANDARD.encode(b)))
+        })
+        .collect()
+}
+
 /// How old a record may be and still be reported as the tunnel's present state.
 pub const FRESH: Duration = Duration::from_secs(5 * 60);
 
@@ -199,5 +223,23 @@ mod tests {
         st.updated = now() - FRESH.as_secs() - 1;
         assert!(!st.fresh());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn node_states_carry_each_signed_in_tailnet() {
+        use base64::Engine;
+        let tmp = std::env::temp_dir().join(format!("tf-node-states-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let mut cfg = crate::config::Config::default();
+        for n in ["work", "home"] {
+            cfg.profiles.insert(n.into(), Default::default());
+        }
+        std::fs::create_dir_all(tmp.as_path().join("work")).unwrap();
+        std::fs::write(tmp.as_path().join("work/tailscaled.state"), b"{\"_machinekey\":\"\"}").unwrap();
+        let got = node_states_in(&cfg, |n| tmp.as_path().join(n));
+        assert_eq!(got.len(), 1, "{got:?}");
+        let b = base64::engine::general_purpose::STANDARD.decode(&got["work"]).unwrap();
+        assert_eq!(b, b"{\"_machinekey\":\"\"}");
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
