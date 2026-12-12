@@ -9,6 +9,6 @@ safety orange `#ff4a1f`, on graphite `#18191b`. Type: Host Grotesk and JetBrains
 | `app-icon-square.svg` | Full-bleed tile: touch icons, other sites' product lists |
 | `favicon.svg` | The site's favicon (bigger dots for 16–32 px) |
 | `mark.svg` | The mark without a tile: window and site headers |
-| `tray.svg` | The menu-bar glyph (grey and orange, readable on light and dark bars) |
+| `tray.svg` | The menu-bar glyph: a macOS template image (black, shaded by opacity only; the left grid dimmed, the right grid and the bar full), which the system tints for light and dark bars. Drawn at about 80% of the bar's height. |
 
 After changing any of them, run `scripts/gen-icons.sh`.
