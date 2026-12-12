@@ -186,8 +186,11 @@ impl DaemonSet {
             // A tailscaled left over from a Tailfuse that was killed (not
             // quit) still holds this tailnet's state; a second one would then
             // fail, and the first listens on a socket file that is about to be
-            // replaced, so nothing could reach either. Stop it first.
-            stop_orphans(&socket).await;
+            // replaced, so nothing could reach either. Stop it first; one a
+            // live Tailfuse still runs refuses the start instead.
+            stop_orphans(&socket)
+                .await
+                .with_context(|| format!("profile {name:?}"))?;
             if socket.exists() {
                 let _ = std::fs::remove_file(&socket);
             }
@@ -551,12 +554,32 @@ fn served_domains(text: &str) -> Vec<String> {
     out
 }
 
+/// The `(pid, ppid)` of every `tailscaled` in a `ps -axo pid=,ppid=,command=`
+/// listing that serves `socket`.
+#[cfg_attr(not(unix), allow(dead_code))]
+fn socket_holders(ps: &str, socket: &Path) -> Vec<(i32, i32)> {
+    let needle = format!("--socket {}", socket.display());
+    ps.lines()
+        .filter(|l| l.contains("tailscaled") && orphan_matches(l, &needle))
+        .filter_map(|l| {
+            let mut f = l.split_whitespace();
+            Some((f.next()?.parse().ok()?, f.next()?.parse().ok()?))
+        })
+        .collect()
+}
+
 /// Stop any orphaned `tailscaled` still serving `socket`: one whose Tailfuse is
-/// gone, so the system has re-parented it to launchd/init (parent pid 1). A
-/// daemon whose parent is alive belongs to a running Tailfuse (the app, or a
-/// `tailfuse up` in a terminal) and is never touched. Unix only: on Windows the
-/// job object ends a Tailfuse's daemons with it.
-async fn stop_orphans(socket: &Path) {
+/// gone, so the system has re-parented it to launchd/init (parent pid 1).
+///
+/// A daemon whose parent is alive belongs to another running Tailfuse (the
+/// app, or a `tailfuse up` in a terminal). It is never touched, and the
+/// profile is refused: the caller would otherwise delete that daemon's socket
+/// file and start a second daemon on it, and the second one, failing on the
+/// SOCKS port the first holds, leaves a dead socket file behind. The running
+/// Tailfuse's node then answers nothing ("connection refused" on
+/// `ailio.sock`) until it is restarted. Unix only: on Windows the job object
+/// ends a Tailfuse's daemons with it.
+async fn stop_orphans(socket: &Path) -> Result<()> {
     #[cfg(unix)]
     {
         let Ok(out) = Command::new("ps")
@@ -564,21 +587,24 @@ async fn stop_orphans(socket: &Path) {
             .output()
             .await
         else {
-            return;
+            return Ok(());
         };
-        let needle = format!("--socket {}", socket.display());
-        let pids: Vec<i32> = String::from_utf8_lossy(&out.stdout)
-            .lines()
-            .filter(|l| l.contains("tailscaled") && orphan_matches(l, &needle))
-            .filter_map(|l| {
-                let mut f = l.split_whitespace();
-                let pid: i32 = f.next()?.parse().ok()?;
-                let ppid: i32 = f.next()?.parse().ok()?;
-                (ppid == 1).then_some(pid)
-            })
+        let holders = socket_holders(&String::from_utf8_lossy(&out.stdout), socket);
+        let me = std::process::id() as i32;
+        if let Some((pid, ppid)) = holders.iter().find(|(_, ppid)| *ppid != 1 && *ppid != me) {
+            bail!(
+                "this tailnet is already running in another Tailfuse (tailscaled pid {pid}, \
+                 started by pid {ppid}: the Tailfuse app or a `tailfuse up`). Use that one, \
+                 or quit it first"
+            );
+        }
+        let pids: Vec<i32> = holders
+            .iter()
+            .filter(|(_, ppid)| *ppid == 1)
+            .map(|(pid, _)| *pid)
             .collect();
         if pids.is_empty() {
-            return;
+            return Ok(());
         }
         tracing::warn!(
             "stopping leftover tailscaled for {}: {pids:?}",
@@ -603,6 +629,7 @@ async fn stop_orphans(socket: &Path) {
     }
     #[cfg(not(unix))]
     let _ = socket;
+    Ok(())
 }
 
 /// True when a `ps` command line runs with exactly this `--socket` value (the
@@ -1236,7 +1263,22 @@ mod binary_tests {
 
 #[cfg(test)]
 mod orphan_tests {
-    use super::orphan_matches;
+    use super::{orphan_matches, socket_holders};
+    use std::path::Path;
+
+    #[test]
+    fn holders_carry_their_parent() {
+        // 2026-12-12: the app (70472) held ailio; a `tailfuse up` must see it as
+        // live, not as an orphan, and so leave its socket alone.
+        let ps = "73847 70472 /A/tailscaled --tun=userspace-networking --socket /x/ailio.sock --socks5-server 127.0.0.1:43101\n\
+                  66801     1 /A/tailscaled --socket /x/ailio.sock\n\
+                  70000 70472 /A/tailscaled --socket /x/other.sock\n\
+                  70473 70472 /bin/sh -c tailfuse-watchdog 70472 73847";
+        assert_eq!(
+            socket_holders(ps, Path::new("/x/ailio.sock")),
+            vec![(73847, 70472), (66801, 1)]
+        );
+    }
 
     #[test]
     fn matches_only_the_exact_socket() {
