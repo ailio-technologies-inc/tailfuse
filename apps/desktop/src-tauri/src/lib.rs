@@ -815,26 +815,50 @@ async fn sign_in_new_tailnet(
                         ..Default::default()
                     },
                 );
+                // The sign-in moves into the new profile BEFORE the config names it.
+                // A new profile is not running, so nothing needs stopping first;
+                // saving the config first left a window (stop_inner) in which an
+                // app that ended listed the tailnet with its sign-in stranded in
+                // signin-pending, and every later start, and the Every app
+                // hand-over, asked for the sign-in again (2026-12-12).
                 let checked = cfg
                     .validate()
                     .map_err(|e| e.to_string())
                     .and_then(|_| {
                         license::check(cfg.profiles.len(), &cfg.license).map_err(|e| e.to_string())
                     })
-                    .and_then(|_| cfg.save(&state.cfg_path).map_err(|e| e.to_string()));
+                    .and_then(|_| daemon::adopt_signin_state(&name).map_err(|e| format!("{e:#}")))
+                    .and_then(|_| {
+                        cfg.save(&state.cfg_path).map_err(|e| {
+                            let _ = std::fs::remove_dir_all(config::profile_state_dir(&name));
+                            e.to_string()
+                        })
+                    });
                 if let Err(e) = checked {
                     cfg.profiles.remove(&name);
                     daemon::discard_signin_state();
                     return Err(e);
                 }
-                name
+                return finish_sign_in(&state, &app, name, false).await;
             }
         }
     };
+    finish_sign_in(&state, &app, name, true).await
+}
 
-    // Hand the finished sign-in to that profile and bring everything (back) up.
-    stop_inner(&state).await;
-    daemon::adopt_signin_state(&name).map_err(|e| format!("{e:#}"))?;
+/// Bring everything (back) up with the finished sign-in in place. `adopt`: the
+/// sign-in is still in signin-pending, for a profile that is already running
+/// (so it can only take the state once stopped).
+async fn finish_sign_in(
+    state: &AppState,
+    app: &AppHandle,
+    name: String,
+    adopt: bool,
+) -> Result<String, String> {
+    stop_inner(state).await;
+    if adopt {
+        daemon::adopt_signin_state(&name).map_err(|e| format!("{e:#}"))?;
+    }
     start_inner(&state).await?;
     refresh_tray(&app);
     notify(
