@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Notarize + staple the built macOS bundle, the same flow dagpeek uses
-# (scripts/release.sh there; ~/.appstoreconnect holds the App Store Connect
-# key and issuer, out of any repo). Run after 'npm run tauri build'.
+# Notarize + staple the built macOS bundle (~/.appstoreconnect holds the
+# App Store Connect key and issuer, out of any repo). Run after
+# 'npm run tauri build'.
 #
 #   scripts/notarize-macos.sh            # the bundle in target/release
 #   scripts/notarize-macos.sh <dmg>      # a specific dmg
@@ -13,7 +13,7 @@ DMG="${1:-$(ls "$ROOT"/target/release/bundle/dmg/*.dmg 2>/dev/null | head -1)}"
 [ -f "$DMG" ] || { echo "no dmg found (build first, or pass its path)" >&2; exit 1; }
 
 # The App Store Connect key: issuer + key id from ~/.appstoreconnect/*.env,
-# the .p8 from ~/.appstoreconnect/private_keys/ (mirrors dagpeek's layout).
+# the .p8 from ~/.appstoreconnect/private_keys/.
 ENV_FILE="$(ls "$HOME"/.appstoreconnect/*.env 2>/dev/null | head -1)"
 [ -f "$ENV_FILE" ] || { echo "no ~/.appstoreconnect/*.env (issuer + key id)" >&2; exit 1; }
 # shellcheck disable=SC1090
