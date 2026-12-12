@@ -355,10 +355,12 @@ fn spawn_tray_animation(app: AppHandle) {
             if let Some(tray) = app.tray_by_id(TRAY_ID) {
                 if connecting {
                     let _ = tray.set_icon(Some(frames[frame % frames.len()].clone()));
+                    let _ = tray.set_icon_as_template(true);
                     frame += 1;
                     animating = true;
                 } else if animating {
                     let _ = tray.set_icon(Some(rest.clone()));
+                    let _ = tray.set_icon_as_template(true);
                     animating = false;
                     frame = 0;
                 }
@@ -1693,7 +1695,8 @@ fn build_tray(app: &AppHandle) -> Result<()> {
     let show = MenuItem::with_id(app, "show", "Open Tailfuse", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Tailfuse", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &quit])?;
-    // The menu-bar glyph: full-colour ochre nodes, readable on light and dark bars.
+    // The menu-bar glyph: a template image (brand/tray.svg), black shaded by
+    // opacity alone, which macOS tints for light and dark bars like its own.
     let icon = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-36.png"))?;
     let builder = TrayIconBuilder::with_id(TRAY_ID)
         .menu(&menu)
@@ -1702,6 +1705,7 @@ fn build_tray(app: &AppHandle) -> Result<()> {
         .show_menu_on_left_click(false)
         .tooltip("Tailfuse")
         .icon(icon)
+        .icon_as_template(true)
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
