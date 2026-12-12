@@ -1036,6 +1036,53 @@ pub fn discard_signin_state() {
     let _ = std::fs::remove_dir_all(config::profile_state_dir(SIGNIN_SLOT));
 }
 
+/// The MagicDNS suffix (`mammut-boa.ts.net`) of the tailnet a `tailscaled.state`
+/// is signed in to, or None when it holds no login.
+fn signed_in_suffix(state: &[u8]) -> Option<String> {
+    use base64::Engine;
+    let v: serde_json::Value = serde_json::from_slice(state).ok()?;
+    let profiles = base64::engine::general_purpose::STANDARD
+        .decode(v["_profiles"].as_str()?)
+        .ok()?;
+    let profiles: serde_json::Value = serde_json::from_slice(&profiles).ok()?;
+    profiles.as_object()?.values().find_map(|p| {
+        p["NetworkProfile"]["MagicDNSName"]
+            .as_str()
+            .map(|s| s.trim_matches('.').to_lowercase())
+            .filter(|s| !s.is_empty())
+    })
+}
+
+/// The profile a finished sign-in left in signin-pending belongs to: the one
+/// that owns its tailnet's suffix and has no login of its own. None leaves it.
+fn stranded_owner(
+    cfg: &config::Config,
+    pending: &[u8],
+    own_state: impl Fn(&str) -> Option<Vec<u8>>,
+) -> Option<String> {
+    let suffix = format!(".{}", signed_in_suffix(pending)?);
+    cfg.profiles
+        .iter()
+        .find(|(_, p)| p.suffixes.iter().any(|s| s.eq_ignore_ascii_case(&suffix)))
+        .map(|(name, _)| name.clone())
+        .filter(|name| own_state(name).and_then(|b| signed_in_suffix(&b)).is_none())
+}
+
+/// At launch, before anything starts: a sign-in that finished but was never
+/// handed to its profile (an app that ended between saving the config and
+/// adopting it, before 0.1.45) goes to the profile that owns its tailnet, so
+/// that tailnet does not ask for a sign-in again. Answers the profile's name.
+pub fn recover_stranded_signin(cfg: &config::Config) -> Option<String> {
+    let dir = config::profile_state_dir(SIGNIN_SLOT);
+    let pending = std::fs::read(dir.join("tailscaled.state")).ok()?;
+    let name = stranded_owner(cfg, &pending, |n| {
+        std::fs::read(config::profile_state_dir(n).join("tailscaled.state")).ok()
+    })?;
+    adopt_signin_state(&name).ok()?;
+    tracing::info!(profile = name, "recovered a sign-in left in {SIGNIN_SLOT}");
+    Some(name)
+}
+
 /// Poll until the profile finishes authenticating (or ~8 minutes pass).
 pub async fn login_wait(name: &str) -> Result<()> {
     let socket = config::profile_socket(name);
@@ -1258,6 +1305,73 @@ mod binary_tests {
         std::fs::write(&sidecar, b"test").unwrap();
         assert_eq!(binary_next_to(&exe, "tailscale"), Some(sidecar));
         std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod stranded_tests {
+    use super::{signed_in_suffix, stranded_owner};
+    use base64::Engine;
+
+    fn state(magic: &str) -> Vec<u8> {
+        let profiles =
+            serde_json::json!({"e825": {"Name": "a@b", "NetworkProfile": {"MagicDNSName": magic}}});
+        let b64 = base64::engine::general_purpose::STANDARD.encode(profiles.to_string());
+        serde_json::json!({"_profiles": b64, "_machinekey": "x"})
+            .to_string()
+            .into_bytes()
+    }
+
+    fn cfg() -> crate::config::Config {
+        let mut c = crate::config::Config::default();
+        for (n, s) in [
+            ("ailio", ".tail8e2dc7.ts.net"),
+            ("ideasforchange", ".mammut-boa.ts.net"),
+        ] {
+            c.profiles.insert(
+                n.into(),
+                crate::config::Profile {
+                    suffixes: vec![s.into()],
+                    ..Default::default()
+                },
+            );
+        }
+        c
+    }
+
+    #[test]
+    fn reads_the_tailnet_a_state_is_signed_in_to() {
+        assert_eq!(
+            signed_in_suffix(&state("mammut-boa.ts.net.")).as_deref(),
+            Some("mammut-boa.ts.net")
+        );
+        assert_eq!(signed_in_suffix(b"{}"), None);
+        assert_eq!(signed_in_suffix(b"not json"), None);
+    }
+
+    #[test]
+    fn goes_to_the_owner_only_when_it_has_no_login() {
+        // 2026-12-12: ideasforchange listed, its login left in signin-pending.
+        let pending = state("mammut-boa.ts.net");
+        assert_eq!(
+            stranded_owner(&cfg(), &pending, |_| Some(b"{}".to_vec())).as_deref(),
+            Some("ideasforchange")
+        );
+        assert_eq!(
+            stranded_owner(&cfg(), &pending, |_| None).as_deref(),
+            Some("ideasforchange")
+        );
+        // A profile signed in already keeps its own login.
+        assert_eq!(
+            stranded_owner(&cfg(), &pending, |_| Some(state("mammut-boa.ts.net"))),
+            None
+        );
+        // A tailnet no profile owns is left alone.
+        assert_eq!(
+            stranded_owner(&cfg(), &state("other.ts.net"), |_| None),
+            None
+        );
+        assert_eq!(stranded_owner(&cfg(), b"{}", |_| None), None);
     }
 }
 

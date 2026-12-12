@@ -1844,6 +1844,8 @@ pub fn run() {
     }
     // Nothing set up yet: open the window so a first launch shows where to begin.
     let first_run = cfg.profiles.is_empty();
+    // Before any node starts or the tunnel is handed the logins (allapps::import).
+    daemon::recover_stranded_signin(&cfg);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
