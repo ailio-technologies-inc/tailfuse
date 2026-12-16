@@ -9,14 +9,10 @@ name: Release
 # installer (tailfuse-app-<tag>-...: .dmg, -setup.exe, .AppImage, .deb),
 # which is what tailfuse.com/download hands out. The app is not code-signed
 # yet: macOS gets an ad-hoc signature (tauri.conf.json), Windows none.
-#
-# A run that is not on a tag (workflow_dispatch on a branch) builds everything
-# and keeps the installers as workflow artifacts, without touching a release.
 
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -31,22 +27,27 @@ jobs:
   # (2026-11-16).
   # Windows: tailfuse-release-windows.
   build-linux-app:
+    environment: release
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1
       # Restores the cache that release-cache.yml keeps warm on main (a tag
       # can't read another tag's cache, only main's). Tags don't save their own.
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: release-linux-app
           save-if: false
-      - uses: actions/setup-node@v4
+          lookup-only: true
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # zizmor: ignore[cache-poisoning] v4 has no dependency cache configured.
         with:
           node-version: 22
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: 1.27.4
+          cache: false
       - name: System libraries for Tauri
         run: |
           sudo apt-get update
@@ -72,21 +73,16 @@ jobs:
           cp ../../target/release/bundle/appimage/*.AppImage.sig \
             "../../dist/${ASSET}.AppImage.sig"
           cp ../../target/release/bundle/deb/*.deb "../../dist/${ASSET}.deb"
-      - uses: actions/upload-artifact@v4
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        with:
-          name: tailfuse-app-linux
-          path: dist/tailfuse-app-*
       - name: Create release if absent
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "${{ github.ref_name }}" \
+          gh release view "${GITHUB_REF_NAME}" \
             --repo "${{ github.repository }}" \
-            || gh release create "${{ github.ref_name }}" \
+            || gh release create "${GITHUB_REF_NAME}" \
               --repo "${{ github.repository }}" \
-              --title "tailfuse ${{ github.ref_name }}" --generate-notes
+              --title "tailfuse ${GITHUB_REF_NAME}" --generate-notes
       - name: Upload Linux app assets
         if: startsWith(github.ref, 'refs/tags/')
         env:
@@ -94,12 +90,12 @@ jobs:
         run: |
           cd dist
           sha256sum \
-            tailfuse-app-${{ github.ref_name }}-linux-amd64.AppImage \
-            tailfuse-app-${{ github.ref_name }}-linux-amd64.deb \
+            tailfuse-app-${GITHUB_REF_NAME}-linux-amd64.AppImage \
+            tailfuse-app-${GITHUB_REF_NAME}-linux-amd64.deb \
             > SHA256SUMS-linux-app.txt
-          gh release upload "${{ github.ref_name }}" \
+          gh release upload "${GITHUB_REF_NAME}" \
             --repo "${{ github.repository }}" --clobber \
-            tailfuse-app-${{ github.ref_name }}-linux-amd64.AppImage \
-            tailfuse-app-${{ github.ref_name }}-linux-amd64.AppImage.sig \
-            tailfuse-app-${{ github.ref_name }}-linux-amd64.deb \
+            tailfuse-app-${GITHUB_REF_NAME}-linux-amd64.AppImage \
+            tailfuse-app-${GITHUB_REF_NAME}-linux-amd64.AppImage.sig \
+            tailfuse-app-${GITHUB_REF_NAME}-linux-amd64.deb \
             SHA256SUMS-linux-app.txt

@@ -11,6 +11,9 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
 
@@ -22,17 +25,18 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-latest","ubuntu-latest","windows-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # moon compares against main
+          persist-credentials: false
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
         with:
           # Only what these jobs run; go and node are for the mobile/site job below.
           install_args: rust aqua:moonrepo/moon
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # Scope to the core crates: the Tauri app needs system webkit libs on
       # Linux and is exercised by the app job below. Tasks live in each
       # project's moon.yml (shared Rust ones in .moon/tasks/rust-crate.yml).
@@ -48,36 +52,38 @@ jobs:
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["macos-latest","windows-latest"]' || '["windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # moon compares against main
+          persist-credentials: false
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
         with:
           # desktop:check stages the tailscale sidecars, which on macOS are built from source
           # (stage-tailscale.mjs, a universal binary): without go every macOS run failed with
           # "spawnSync go ENOENT" (pull requests #7 and #8).
           install_args: rust go aqua:moonrepo/moon
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: moon run desktop:check
 
   app-linux:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # moon compares against main
+          persist-credentials: false
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
         with:
           # Only what these jobs run; go and node are for the mobile/site job below.
           install_args: rust aqua:moonrepo/moon
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Install Tauri system dependencies
         run: |
           sudo apt-get update
@@ -90,13 +96,14 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # moon compares against main
+          persist-credentials: false
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
         with:
           install_args: node go aqua:moonrepo/moon
       - run: moon run site:check site:test
@@ -114,16 +121,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # moon compares against main
+          persist-credentials: false
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
         with:
           install_args: node go java aqua:moonrepo/moon
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           # Gradle is run from the generated android/ folder, which setup-gradle does not know about.
           gradle-home-cache-cleanup: true
@@ -145,7 +153,7 @@ jobs:
       - name: Debug APK (arm64)
         run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a
         working-directory: apps/mobile/android
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: tailfuse-debug-arm64
           path: apps/mobile/android/app/build/outputs/apk/debug/*.apk
