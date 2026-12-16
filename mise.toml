@@ -5,9 +5,9 @@
 [tools]
 rust = { version = "1.96.0", components = "clippy,rustfmt" }
 go = "1.27.4"      # engines/mobile/go.mod
-node = "22"        # what release.yml builds the app with
+node = "22.24.0"   # what release.yml builds the app with
 "aqua:moonrepo/moon" = "2.6.5"
-java = "temurin-17"
+java = "temurin-17.0.21.1+2"
 
 [env]
 # An SDK already in the environment wins (CI runners set ANDROID_HOME); otherwise Android Studio's
