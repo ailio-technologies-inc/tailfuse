@@ -551,9 +551,29 @@ fn cmd_ssh(target: &str, args: Vec<String>) -> Result<()> {
         .split(':')
         .next()
         .unwrap_or(target);
-    let Some((name, _)) = cfg.owner(host) else {
-        bail!("no profile owns hostname {host:?}");
+    let name = match cfg.owner(host) {
+        Some((name, _)) => name.to_string(),
+        None => {
+            // The computer may already reach it (the Tailscale app, or Tailfuse's "Every app"
+            // tunnel holding the ranges): then plain ssh is the route, and no daemon is started.
+            if reachable_directly(host, ssh_port(&args)) {
+                return exec_ssh(std::process::Command::new("ssh").arg(target).args(&args));
+            }
+            let is_tailnet_ip = host
+                .trim_matches(['[', ']'])
+                .parse::<std::net::IpAddr>()
+                .is_ok_and(|ip| router::is_tailscale_ip(&ip));
+            match cfg.profiles.keys().collect::<Vec<_>>().as_slice() {
+                [only] if is_tailnet_ip => only.to_string(),
+                _ if is_tailnet_ip => bail!(
+                    "{host} is a Tailscale address, and tailnets share that range: use the device's \
+                     MagicDNS name (e.g. name.<tailnet>.ts.net), which says which profile owns it"
+                ),
+                _ => bail!("no profile owns hostname {host:?}, and it is not reachable directly"),
+            }
+        }
     };
+    let name = name.as_str();
     let self_exe = std::env::current_exe()?;
     let proxy = format!(
         "ProxyCommand={} --config {} dial-profile {} %h %p",
@@ -561,13 +581,45 @@ fn cmd_ssh(target: &str, args: Vec<String>) -> Result<()> {
         shell_quote(&path.display().to_string()),
         shell_quote(name)
     );
-    let mut cmd = std::process::Command::new("ssh");
-    cmd.arg("-o").arg(proxy).arg(target).args(args);
+    exec_ssh(
+        std::process::Command::new("ssh")
+            .arg("-o")
+            .arg(proxy)
+            .arg(target)
+            .args(args),
+    )
+}
+
+fn exec_ssh(cmd: &mut std::process::Command) -> Result<()> {
     cmd.stdin(std::process::Stdio::inherit())
         .stdout(std::process::Stdio::inherit())
         .stderr(std::process::Stdio::inherit());
     let status = cmd.status()?;
     std::process::exit(status.code().unwrap_or(1));
+}
+
+/// The port an ssh invocation names with `-p`, else 22.
+fn ssh_port(args: &[String]) -> u16 {
+    args.windows(2)
+        .find(|w| w[0] == "-p")
+        .and_then(|w| w[1].parse().ok())
+        .or_else(|| {
+            args.iter()
+                .find_map(|a| a.strip_prefix("-p").and_then(|p| p.parse().ok()))
+        })
+        .unwrap_or(22)
+}
+
+/// Whether this computer already opens a TCP connection to host:port on its own, within 3 s.
+fn reachable_directly(host: &str, port: u16) -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    let host = host.trim_matches(['[', ']']);
+    let Ok(addrs) = (host, port).to_socket_addrs() else {
+        return false;
+    };
+    addrs
+        .into_iter()
+        .any(|a| TcpStream::connect_timeout(&a, std::time::Duration::from_secs(3)).is_ok())
 }
 
 async fn cmd_serve_pac() -> Result<()> {
@@ -592,10 +644,16 @@ async fn cmd_dial_profile(profile: &str, host: &str, port: u16) -> Result<()> {
         .get(profile)
         .with_context(|| format!("no such profile {profile:?}"))?
         .clone();
-    let mut single = cfg.clone();
-    single.profiles = BTreeMap::from([(profile.to_string(), prof)]);
-    let set = daemon::DaemonSet::start(&single).await?;
     let socket = config::profile_socket(profile);
+    // The app (or `tailfuse up`) may already run this profile: use its node rather than start a
+    // second one on the same state.
+    let set = if daemon::tailscale_cli(&socket, &["status"]).await.is_ok() {
+        None
+    } else {
+        let mut single = cfg.clone();
+        single.profiles = BTreeMap::from([(profile.to_string(), prof)]);
+        Some(daemon::DaemonSet::start(&single).await?)
+    };
 
     let mut ready = false;
     for _ in 0..120 {
@@ -606,7 +664,9 @@ async fn cmd_dial_profile(profile: &str, host: &str, port: u16) -> Result<()> {
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     }
     if !ready {
-        set.stop().await;
+        if let Some(set) = &set {
+            set.stop().await;
+        }
         bail!("profile {profile:?} did not become ready");
     }
     let bin = daemon::find_tailscale().context("tailscale CLI not found")?;
@@ -619,7 +679,9 @@ async fn cmd_dial_profile(profile: &str, host: &str, port: u16) -> Result<()> {
         .stdout(std::process::Stdio::inherit())
         .stderr(std::process::Stdio::null())
         .status()?;
-    set.stop().await;
+    if let Some(set) = &set {
+        set.stop().await;
+    }
     std::process::exit(status.code().unwrap_or(1));
 }
 
@@ -848,4 +910,18 @@ fn cmd_license(action: LicenseAction) -> Result<()> {
         LicenseAction::Status => println!("{}", license::status(cfg.profiles.len(), &cfg.license)),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod ssh_tests {
+    use super::ssh_port;
+
+    #[test]
+    fn ssh_port_reads_dash_p_either_form() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(ssh_port(&a(&[])), 22);
+        assert_eq!(ssh_port(&a(&["-p", "2222", "uptime"])), 2222);
+        assert_eq!(ssh_port(&a(&["-p2200"])), 2200);
+        assert_eq!(ssh_port(&a(&["-i", "key", "hostname"])), 22);
+    }
 }

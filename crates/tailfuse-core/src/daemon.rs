@@ -89,7 +89,21 @@ fn binary_next_to(exe: &Path, name: &str) -> Option<PathBuf> {
 }
 
 fn bundled_binary(name: &str) -> Option<PathBuf> {
-    binary_next_to(&std::env::current_exe().ok()?, name)
+    binary_next_to(&std::env::current_exe().ok()?, name).or_else(|| installed_app_binary(name))
+}
+
+/// The runtime inside an installed Tailfuse.app, for a CLI that lives elsewhere (~/.local/bin,
+/// cargo install): it is the same runtime the app runs, so the CLI needs no Tailscale install.
+fn installed_app_binary(name: &str) -> Option<PathBuf> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let mut apps = vec![PathBuf::from("/Applications")];
+    if let Some(home) = dirs::home_dir() {
+        apps.push(home.join("Applications"));
+    }
+    apps.into_iter()
+        .find_map(|dir| binary_next_to(&dir.join("Tailfuse.app/Contents/MacOS/tailfuse-app"), name))
 }
 
 /// Find tailscaled for Tailfuse's own profiles: explicit override, the bundled
