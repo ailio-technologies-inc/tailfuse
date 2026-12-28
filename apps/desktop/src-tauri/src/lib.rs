@@ -861,10 +861,10 @@ async fn finish_sign_in(
     if adopt {
         daemon::adopt_signin_state(&name).map_err(|e| format!("{e:#}"))?;
     }
-    start_inner(&state).await?;
-    refresh_tray(&app);
+    start_inner(state).await?;
+    refresh_tray(app);
     notify(
-        &app,
+        app,
         "Tailnet signed in",
         &format!("{name} is signed in and coming online."),
     );
