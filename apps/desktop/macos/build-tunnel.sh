@@ -46,7 +46,7 @@ mkdir -p "$work"
 for arch in arm64 x86_64; do
 	xcrun swiftc -O -module-name TailfuseTunnel -target "$arch-apple-macos13.0" \
 		-F "$fw" -framework Tfmobile -framework NetworkExtension -lresolv \
-		-o "$work/tunnel-$arch" "$here/TailfuseTunnel/main.swift" "$here/TailfuseTunnel/PacketTunnelProvider.swift"
+		-o "$work/tunnel-$arch" "$here/TailfuseTunnel/"*.swift
 done
 
 ext="$app/Contents/Library/SystemExtensions/com.ailio.tailfuse.tunnel.systemextension"

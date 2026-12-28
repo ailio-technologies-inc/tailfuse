@@ -105,6 +105,15 @@ what the app last heard (`all-apps-status.json` beside the config). A device tha
 seen online since the tunnel started has no route yet: its name still works, its bare address once
 it is learned (within the 30-second learning round).
 
+The Tailscale app, when it handles the Mac's DNS, reads the Mac's own servers on each network change
+to forward other names to them. While the network has none (Wi-Fi reconnecting), the tunnel's servers
+are the only ones left, and the app takes those, though they are only for the tailnets' domains. The
+tunnel refuses other names, and the app sends its queries out of the physical interface anyway, so
+every lookup on the Mac fails until the app reads again. So the tunnel hides its DNS servers while no
+physical network is up and shows them a second after the network's own are back
+(`TailfuseTunnel/NetworkDNS.swift`, tested by `test-tunnel.sh`). Tailnet names do not resolve in
+between; the routes stay.
+
 ## The window in all-apps mode
 
 The window, the tray and the menu-bar icon read the tunnel's engine. Signing in, switching a
