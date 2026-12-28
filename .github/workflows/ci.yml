@@ -32,7 +32,7 @@ jobs:
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           # Only what these jobs run; go and node are for the mobile/site job below.
           install_args: rust aqua:moonrepo/moon
@@ -59,7 +59,7 @@ jobs:
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           # desktop:check stages the tailscale sidecars, which on macOS are built from source
           # (stage-tailscale.mjs, a universal binary): without go every macOS run failed with
@@ -79,7 +79,7 @@ jobs:
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           # Only what these jobs run; go and node are for the mobile/site job below.
           install_args: rust aqua:moonrepo/moon
@@ -103,7 +103,7 @@ jobs:
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           install_args: node go aqua:moonrepo/moon
       - run: moon run site:check site:test
@@ -128,7 +128,7 @@ jobs:
       - name: Make main available to moon
         shell: bash
         run: git rev-parse --verify -q main || git branch main origin/main
-      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2.4.4
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           install_args: node go java aqua:moonrepo/moon
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
