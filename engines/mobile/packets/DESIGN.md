@@ -178,8 +178,10 @@ neither do reverse names in tailnet space. Tests cover each case
   pooled copy on write). This is what wireguard-apple and Tailscale's iOS
   client ship in the App Store. The scan uses only public API:
   `getsockopt(SYSPROTO_CONTROL, UTUN_OPT_IFNAME)` on each fd.
-- `own=false`: the system owns the fd. Stopping sets a read deadline and
-  never closes the fd.
+- `own=false`: the system owns the fd, and the engine reads and writes a
+  duplicate of it. Stopping closes the duplicate only. Go closes the fd of
+  an `os.File` it garbage collects, so wrapping the system's own fd closed
+  whatever had its number later: after a reconnect, the new tunnel's.
 - If a future iOS breaks the scan, `MemDevice` is the fallback. Swift would
   pump `packetFlow` into it through a gomobile `PacketIO` callback; that is
   slower but correct.

@@ -14,8 +14,6 @@ import (
 	"tailscale.com/types/ipproto"
 )
 
-var aLongTimeAgo = time.Unix(1, 0)
-
 // DefaultMTU is the tunnel MTU the shells should set: Tailscale's own tun
 // MTU, so a packet from an app always fits a WireGuard packet unfragmented.
 const DefaultMTU = 1280

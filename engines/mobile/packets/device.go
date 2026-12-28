@@ -3,6 +3,7 @@ package packets
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"sync"
@@ -25,26 +26,34 @@ type Device interface {
 type FileDevice struct {
 	f      *os.File
 	utun   bool
-	own    bool
 	wbufs  sync.Pool
 	closed sync.Once
 }
 
-// NewFileDevice wraps fd. utun selects the darwin 4-byte header. own: Close
-// closes the fd (Android hands the fd over with detachFd); on iOS the system
-// owns the utun fd and it must stay open after the engine lets go of it.
+// NewFileDevice wraps fd. utun selects the darwin 4-byte header. own: the
+// device takes fd over and Close closes it (Android hands the fd over with
+// detachFd). Otherwise (iOS, macOS) fd stays the system's, and the device
+// reads and writes a duplicate of its own: an os.File closes its fd when it
+// is garbage collected, and by then the number could be the next tunnel's.
 //
 // A non-blocking fd (Android's default) is put on Go's poller, so reads park
-// a goroutine instead of a thread.
+// a goroutine instead of a thread. A duplicate shares that mode.
 func NewFileDevice(fd int, utun, own bool) (*FileDevice, error) {
 	if fd < 0 {
 		return nil, errors.New("packets: bad tun fd")
+	}
+	if !own {
+		dup, err := dupFD(fd)
+		if err != nil {
+			return nil, fmt.Errorf("packets: could not duplicate the tun fd: %w", err)
+		}
+		fd = dup
 	}
 	f := os.NewFile(uintptr(fd), "tun")
 	if f == nil {
 		return nil, errors.New("packets: bad tun fd")
 	}
-	return &FileDevice{f: f, utun: utun, own: own}, nil
+	return &FileDevice{f: f, utun: utun}, nil
 }
 
 // darwin's AF_INET and AF_INET6, as the utun header carries them.
@@ -96,18 +105,11 @@ func (d *FileDevice) WritePacket(pkt []byte) error {
 	return err
 }
 
+// Close closes the device's fd, never the system's (see NewFileDevice), and
+// unblocks ReadPacket.
 func (d *FileDevice) Close() error {
 	var err error
-	d.closed.Do(func() {
-		if d.own {
-			err = d.f.Close()
-			return
-		}
-		// Not ours to close: stop reading by setting a past deadline
-		// (works for fds on Go's poller), and let the fd go without
-		// closing it.
-		_ = d.f.SetReadDeadline(aLongTimeAgo)
-	})
+	d.closed.Do(func() { err = d.f.Close() })
 	return err
 }
 
