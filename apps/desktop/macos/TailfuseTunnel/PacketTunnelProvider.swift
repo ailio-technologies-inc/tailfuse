@@ -42,6 +42,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
   private var applying = false  // a setTunnelNetworkSettings call is in flight
   private var again = false  // domains changed while one was in flight
   private var listener: TunnelListener?
+  /// Hides the tunnel's DNS servers while the Mac's own network has none; nil: always shown.
+  private var networkDNS: NetworkDNSWatcher?
   private var mode = "starting"  // "all apps" or "proxy": the settings last applied, for the logs
   /// Proxy mode reads packetFlow to drop strays. All-apps mode must not: the engine reads the utun
   /// fd itself, and a pending read would take packets from it. Read from the callback, so guarded
@@ -76,10 +78,18 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
       self.listener = listener  // Go holds a reference too; keep ours so it outlives every callback
       TfmobileSetListener(listener)
       self.live = true
+      self.networkDNS = NetworkDNSWatcher(queue: self.queue) { [weak self] visible in
+        os_log("the network %{public}@: tunnel DNS %{public}@", log: log, type: .default,
+          visible ? "is back" : "is gone", visible ? "shown" : "hidden")
+        self?.domainsChanged()
+      }
+      self.networkDNS?.start()
       self.applySettings { error in
         if let error {
           os_log("settings failed: %{public}@", log: log, type: .error, error.localizedDescription)
           self.live = false
+          self.networkDNS?.stop()
+          self.networkDNS = nil
           TfmobileSetListener(nil)
           TfmobileStopPackets()
           TfmobileStop()
@@ -94,6 +104,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     queue.async {
       self.live = false
       self.again = false
+      self.networkDNS?.stop()
+      self.networkDNS = nil
       self.setDraining(false)
       TfmobileSetListener(nil)
       self.listener = nil
@@ -227,8 +239,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     settings.ipv6Settings = v6
     settings.mtu = NSNumber(value: t.mtu)
     // DNS settings only with names to match: without matchDomains (or with [""]) iOS would send
-    // every query on the phone to the tunnel's DNS server.
-    let domains = state.domains.filter { !$0.isEmpty }
+    // every query on the phone to the tunnel's DNS server. And only while the Mac's own network has
+    // DNS: with none, the Tailscale app takes these servers for the Mac's and sends them every name.
+    let domains = networkDNS?.visible == false ? [] : state.domains.filter { !$0.isEmpty }
     if !domains.isEmpty {
       let dns = NEDNSSettings(servers: t.dns)
       dns.matchDomains = domains
